@@ -202,6 +202,33 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await ctx.close();
   }
 
+  // 6c. demonstração fixa (meta radar-demo): nenhuma chamada de rede, fluxo completo, sem botão de copiar
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const page = await ctx.newPage();
+    const chamadas = [];
+    page.on('request', (r) => { if (r.url().includes('/api/')) chamadas.push(r.url()); });
+    await page.route('**/', async (route) => {
+      const resp = await route.fetch();
+      const body = (await resp.text()).replace('<head>', '<head><meta name="radar-demo" content="1">');
+      await route.fulfill({ response: resp, body });
+    });
+    await page.goto(base + '/');
+    await page.waitForSelector('#ex-list li');
+    const f = page.locator('form.lead-form[data-where="fim"]');
+    await f.locator('input[name=email]').fill('demo@ti.com.br');
+    await f.locator('input[name=consent]').check();
+    await f.locator('button[type=submit]').click();
+    await page.waitForSelector('.detail');
+    await page.locator('.detail button[type=submit]').click();
+    await page.waitForSelector('.detail .ok-box');
+    assert.match(await page.locator('.detail .ok-box').textContent(), /nada foi gravado/);
+    assert.equal(await page.locator('[data-share]').isVisible(), false);
+    assert.deepEqual(chamadas, [], 'nenhuma chamada a /api na demonstração fixa');
+    ok('demonstração fixa: fluxo completo sem nenhuma chamada de rede');
+    await ctx.close();
+  }
+
   // 7. CTA do plano de fundador pré-marca o interesse
   {
     const { ctx, page } = await novaPagina();

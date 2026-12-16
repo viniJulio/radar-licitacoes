@@ -38,7 +38,7 @@
           <input id="email-hero" type="email" name="email" inputmode="email" autocomplete="email" placeholder="seu@email.com.br" maxlength="254" required>
           <button class="btn primary" type="submit">Receber o resumo grátis</button>
         </div>
-        <label class="check"><input type="checkbox" name="consent"> <span>Concordo em receber o resumo e avisos sobre o serviço por e-mail e com o uso dos meus dados descrito em <a href="#privacidade">Privacidade</a>.</span></label>
+        <label class="check"><input type="checkbox" name="consent" id="consent-hero"> <span>Concordo em receber o resumo e avisos sobre o serviço por e-mail e com o uso dos meus dados descrito em <a href="#privacidade">Privacidade</a>.</span></label>
         <div class="hp" aria-hidden="true"><label>Não preencha <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <p class="err" role="alert" aria-live="assertive"></p>
         <p class="fine">Grátis, sem cartão. Antes do primeiro envio peço que você confirme o e-mail. Sai quando quiser.</p>
@@ -175,7 +175,7 @@
         <input id="email-fim" type="email" name="email" inputmode="email" autocomplete="email" placeholder="seu@email.com.br" maxlength="254" required>
         <button class="btn primary" type="submit">Receber o resumo grátis</button>
       </div>
-      <label class="check"><input type="checkbox" name="consent"> <span>Concordo em receber o resumo e avisos sobre o serviço por e-mail e com o uso dos meus dados descrito em <a href="#privacidade">Privacidade</a>.</span></label>
+      <label class="check"><input type="checkbox" name="consent" id="consent-fim"> <span>Concordo em receber o resumo e avisos sobre o serviço por e-mail e com o uso dos meus dados descrito em <a href="#privacidade">Privacidade</a>.</span></label>
       <div class="hp" aria-hidden="true"><label>Não preencha <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <p class="err" role="alert" aria-live="assertive"></p>
     </form>
@@ -240,9 +240,11 @@
 <template id="tpl-fim">
   <div class="detail">
     <p class="ok-box"><strong data-msg>Salvo, obrigado.</strong> Você recebe o e-mail de confirmação antes do primeiro resumo.</p>
-    <p class="small muted">Conhece outro fornecedor de TI no PR ou em SC? Mande o link da página.</p>
-    <button class="btn" type="button" data-copy>Copiar o link da página</button>
-    <p class="small muted" data-copied hidden>Link copiado.</p>
+    <div data-share>
+      <p class="small muted">Conhece outro fornecedor de TI no PR ou em SC? Mande o link da página.</p>
+      <button class="btn" type="button" data-copy>Copiar o link da página</button>
+      <p class="small muted" data-copied hidden>Link copiado.</p>
+    </div>
   </div>
 </template>
 

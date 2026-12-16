@@ -30,7 +30,12 @@
   }
 
   // Contagem agregada de uso: sem cookie, sem identificação.
+  // Demonstração fixa: a meta radar-demo só existe na cópia de demonstração (scripts/empacotar-demo.mjs).
+  // Nesse modo nada sai do navegador: sem /api, sem contagem.
+  var DEMO_FIXO = !!document.querySelector('meta[name="radar-demo"]');
+
   function beacon(type, tag) {
+    if (DEMO_FIXO) return;
     try {
       var body = JSON.stringify({ type: type, tag: tag || '' });
       if (navigator.sendBeacon) navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }));
@@ -40,6 +45,7 @@
   beacon('view');
 
   function post(url, payload) {
+    if (DEMO_FIXO) return Promise.resolve({ ok: false, status: 404, error: 'demo' });
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'json' }; }).then(function (j) { j.status = r.status; return j; }); });
   }
@@ -168,6 +174,7 @@
     if (msg) $('[data-msg]', t).textContent = msg;
     if (demo) $('.ok-box', t).textContent = msg + ' Nenhum e-mail será enviado.';
     slot.appendChild(t);
+    if (DEMO_FIXO) { $('[data-share]', slot).hidden = true; return; } // o link copiado seria o da hospedagem, não o da página
     copiar($('[data-copy]', slot), slot);
   }
 
