@@ -69,11 +69,27 @@ input[type=email]:focus,input[type=text]:focus,select:focus{border-color:var(--i
 .signup .row input{flex:1 1 220px;width:auto}
 .signup .row .btn{flex:0 0 auto}
 .signup .fine{font-size:13.5px;color:var(--muted);margin:0;max-width:none}
-.radar{justify-self:center;width:min(100%,360px);aspect-ratio:1;position:relative}
-.radar svg{width:100%;height:100%;display:block}
-.sweep{transform-origin:200px 200px;animation:spin 7s linear infinite}
+.radar{--T:6s;justify-self:center;width:min(100%,360px);aspect-ratio:1;position:relative}
+.radar svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* Feixe: gira no sentido horário e deixa um rastro que esmaece atrás da linha, como num radar de verdade. */
+.beam{position:absolute;inset:1%;border-radius:50%;animation:spin var(--T) linear infinite;
+  background:conic-gradient(from 0deg,rgba(63,194,172,0) 0deg 285deg,rgba(63,194,172,.28) 340deg,rgba(63,194,172,.6) 357deg,rgba(63,194,172,.95) 359.4deg,#3fc2ac 360deg)}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.sweep{animation:none}}
+/* Pontos: só acendem quando o feixe passa por cima e depois vão apagando até a próxima volta.
+   O atraso de cada ponto é (ângulo do ponto ÷ 360) × duração da volta, contado no sentido horário a partir do topo. */
+.blip{fill:#3fc2ac;opacity:0;transform-box:fill-box;transform-origin:center;animation:blip var(--T) linear infinite}
+.blip.hot{fill:#ff9d84}
+@keyframes blip{0%{opacity:1;transform:scale(2.6)}6%{opacity:1;transform:scale(1)}78%{opacity:0;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+.b1{animation-delay:calc(var(--T) * 0.1030)} /* 37° */
+.b2{animation-delay:calc(var(--T) * 0.8487)} /* 306° */
+.b3{animation-delay:calc(var(--T) * 0.3307)} /* 119° */
+.b4{animation-delay:calc(var(--T) * 0.5512)} /* 198° */
+.b5{animation-delay:calc(var(--T) * 0.3090)} /* 111° */
+.b6{animation-delay:calc(var(--T) * 0.2104)} /* 76° */
+.b7{animation-delay:calc(var(--T) * 0.6776)} /* 244° */
+.b8{animation-delay:calc(var(--T) * 0.0058)} /* 2° */
+.b9{animation-delay:calc(var(--T) * 0.3467)} /* 125° */
+@media (prefers-reduced-motion:reduce){.beam{animation:none;transform:rotate(40deg)}.blip{animation:none;opacity:.85}}
 
 /* fatos */
 .facts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:36px;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--surface)}

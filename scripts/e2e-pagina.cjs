@@ -98,6 +98,41 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await ctx.close();
   }
 
+  // 2b. radar: cada ponto só acende quando o feixe passa por cima dele e apaga até a próxima volta
+  {
+    const { ctx, page } = await novaPagina();
+    await page.waitForSelector('.blip');
+    const r = await page.evaluate(() => {
+      const anims = document.getAnimations();
+      anims.forEach((a) => a.pause());
+      const beam = document.querySelector('.beam');
+      const T = parseFloat(getComputedStyle(document.querySelector('.radar')).getPropertyValue('--T')) * 1000;
+      const anguloDoFeixe = () => { const m = new DOMMatrixReadOnly(getComputedStyle(beam).transform); return ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360; };
+      const em = (ms) => anims.forEach((a) => { a.currentTime = ms; });
+      return [...document.querySelectorAll('.blip')].map((b) => {
+        const x = +b.getAttribute('cx') - 200, y = +b.getAttribute('cy') - 200;
+        const angulo = ((Math.atan2(x, -y) * 180 / Math.PI) + 360) % 360;
+        const atraso = b.getAnimations()[0].effect.getTiming().delay;
+        const op = (ms) => { em(ms); return +getComputedStyle(b).opacity; };
+        em(atraso + 50); const feixe = anguloDoFeixe();
+        return { angulo, atraso, T, feixe, antes: op(atraso - 150), logoApos: op(atraso + 50), meio: op(atraso + 0.4 * T), fim: op(atraso + 0.85 * T), proximaVolta: op(atraso + T + 50) };
+      });
+    });
+    assert.ok(r.length >= 8, 'pontos do radar: ' + r.length);
+    for (const b of r) {
+      const esperado = (b.angulo + 360 * 50 / b.T) % 360;
+      const dif = Math.abs(((b.feixe - esperado + 540) % 360) - 180);
+      assert.ok(dif < 1.2, `feixe a ${b.feixe.toFixed(1)}° quando o ponto de ${b.angulo.toFixed(0)}° acende (esperado ${esperado.toFixed(1)}°)`);
+      assert.equal(b.antes, 0, 'apagado antes de o feixe chegar');
+      assert.ok(b.logoApos > 0.9, 'aceso logo depois da passagem: ' + b.logoApos);
+      assert.ok(b.meio > 0.05 && b.meio < 0.9, 'esmaecendo no meio da volta: ' + b.meio);
+      assert.ok(b.fim < 0.02, 'apagado antes da próxima passagem: ' + b.fim);
+      assert.ok(b.proximaVolta > 0.9, 'acende de novo na volta seguinte: ' + b.proximaVolta);
+    }
+    ok('radar: ' + r.length + ' pontos só acendem quando o feixe passa e esmaecem até a próxima volta');
+    await ctx.close();
+  }
+
   // 3. prazo conta a partir de "agora" e compras vencidas ficam apagadas e no fim
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });

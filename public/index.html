@@ -48,21 +48,26 @@
 
     <div class="radar" aria-hidden="true">
       <svg viewBox="0 0 400 400" focusable="false">
-        <defs>
-          <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#3fc2ac" stop-opacity="0"/>
-            <stop offset="1" stop-color="#3fc2ac" stop-opacity=".55"/>
-          </linearGradient>
-        </defs>
         <circle cx="200" cy="200" r="196" fill="var(--radar-bg)"/>
         <g fill="none" stroke="var(--radar-line)" stroke-width="1.5">
           <circle cx="200" cy="200" r="150"/><circle cx="200" cy="200" r="100"/><circle cx="200" cy="200" r="50"/>
           <path d="M200 4 V396 M4 200 H396"/>
         </g>
-        <g class="sweep"><path d="M200 200 L200 4 A196 196 0 0 1 338 61 Z" fill="url(#sw)" transform="rotate(-8 200 200)"/><path d="M200 200 L200 4" stroke="#3fc2ac" stroke-width="2.5"/></g>
-        <g fill="#3fc2ac"><circle cx="262" cy="118" r="5"/><circle cx="130" cy="150" r="4"/><circle cx="290" cy="250" r="5"/><circle cx="170" cy="290" r="4"/><circle cx="236" cy="214" r="3.5"/></g>
-        <g fill="#ff9d84"><circle cx="318" cy="170" r="6"/><circle cx="110" cy="244" r="6"/></g>
         <g fill="var(--radar-ink)" font-family="ui-monospace,Menlo,monospace" font-size="15"><text x="212" y="30">PR</text><text x="212" y="386">SC</text></g>
+      </svg>
+      <div class="beam"></div>
+      <svg viewBox="0 0 400 400" focusable="false">
+        <g class="blips">
+          <circle class="blip b1" cx="262" cy="118" r="5"/>
+          <circle class="blip b2" cx="130" cy="150" r="4"/>
+          <circle class="blip b3" cx="290" cy="250" r="5"/>
+          <circle class="blip b4" cx="170" cy="290" r="4"/>
+          <circle class="blip b5" cx="236" cy="214" r="3.5"/>
+          <circle class="blip hot b6" cx="318" cy="170" r="6"/>
+          <circle class="blip hot b7" cx="110" cy="244" r="6"/>
+          <circle class="blip b8" cx="205" cy="62" r="4"/>
+          <circle class="blip b9" cx="338" cy="296" r="4"/>
+        </g>
       </svg>
     </div>
   </div>
