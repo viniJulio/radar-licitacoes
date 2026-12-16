@@ -1,0 +1,6 @@
+node_modules/
+saida/
+.wrangler/
+.dev.vars
+.env
+*.log
