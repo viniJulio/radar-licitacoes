@@ -4,9 +4,18 @@
   "private": true,
   "type": "module",
   "description": "Radar de Licitações: lê editais abertos do PNCP, filtra por nicho e monta o resumo diário.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test --test-reporter=spec",
-    "amostra": "node scripts/sample-digest.mjs"
+    "amostra": "node scripts/sample-digest.mjs",
+    "ativos": "node scripts/gerar-ativos.mjs",
+    "deploy:demo": "npm run ativos && wrangler deploy -c wrangler.worker.jsonc",
+    "deploy:completo": "npm run ativos && wrangler deploy -c wrangler.completo.jsonc",
+    "e2e": "node scripts/e2e-pagina.cjs && node scripts/e2e-completo.cjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.175.0"
   }
 }

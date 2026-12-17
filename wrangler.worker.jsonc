@@ -1,0 +1,15 @@
+{
+  // Demonstração pública, no mesmo molde do Dia Zero: os arquivos do site vão DENTRO do Worker (veja scripts/gerar-ativos.mjs),
+  // as rotas /api/* ficam desligadas (DEMO_MODE) e não precisa de banco nem de segredo.
+  //   npm run deploy:demo
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "radar-licitacoes",
+  "main": "worker/entrada.js",
+  "compatibility_date": "2026-12-01",
+
+  // Só o endereço principal (…workers.dev): sem endereços de pré-visualização por versão, que ficariam públicos.
+  "workers_dev": true,
+  "preview_urls": false,
+
+  "vars": { "DEMO_MODE": "1" }
+}

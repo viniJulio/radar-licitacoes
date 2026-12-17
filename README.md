@@ -29,7 +29,7 @@ A estratégia, os números de mercado e o plano de validação estão em [`PLANO
 Node 20 ou mais novo, sem dependências.
 
 ```bash
-npm test                      # 109 testes, sem rede
+npm test                      # 120 testes, sem rede
 
 # resumo real (NODE_USE_ENV_PROXY só é preciso atrás de proxy)
 # todas as áreas, nos dois planos (grava resumo-gratis.* e resumo-completo.* em saida/)
@@ -108,15 +108,31 @@ A área do assinante mostra o último resumo publicado, já filtrado pelas área
 
 ### O que foi testado
 
-- `npm test` (109 testes, sem rede): as funções reais contra um SQLite real com o `schema.sql`. Cobre o pedido (cada campo obrigatório, pedido repetido, isca de robô, origem), o webhook (segredo, formatos, aviso repetido e simultâneo, e-mail que falha e reenvio, renovação), o login (cookie, bloqueio de 5 erros, e-mail que não existe, sessão vencida), troca de senha, "esqueci", preferências, resumo filtrado, plano vencido e as rotas de administração.
+- `npm test` (120 testes, sem rede): as funções reais contra um SQLite real com o `schema.sql`. Cobre o pedido (cada campo obrigatório, pedido repetido, isca de robô, origem), o webhook (segredo, formatos, aviso repetido e simultâneo, e-mail que falha e reenvio, renovação), o login (cookie, bloqueio de 5 erros, e-mail que não existe, sessão vencida), troca de senha, "esqueci", preferências, resumo filtrado, plano vencido e as rotas de administração.
 - `node scripts/e2e-pagina.cjs` (20 verificações): as páginas num Chromium real com o servidor simulado: assinatura campo a campo, entrada, área do assinante, o modo sem servidor, a demonstração de página única, celular de 390 px, sem terceiros nem violação de CSP.
-- `node scripts/e2e-completo.cjs` (10 verificações): **o caminho inteiro com as funções reais**: assinar, "pagar" (a chamada do webhook), receber a senha no e-mail capturado, entrar, filtrar, trocar a senha, sair, travar por força bruta, plano vencido. Confere também que o cookie é `HttpOnly`/`Secure`/`SameSite=Strict` e que a API recusa depois de sair.
+- `node scripts/e2e-completo.cjs` (11 verificações): **o caminho inteiro com as funções reais**: assinar, "pagar" (a chamada do webhook), receber a senha no e-mail capturado, entrar, filtrar, trocar a senha, sair, travar por força bruta, plano vencido. Confere também que o cookie é `HttpOnly`/`Secure`/`SameSite=Strict` e que a API recusa depois de sair.
 - **Não testado**: o processador de pagamento de verdade, o envio de e-mail de verdade (as duas pontas são simuladas), a publicação no Cloudflare e o formato exato do webhook do Asaas.
 
 ### Demonstrações públicas
 
 - **Artifact** (uma página só, quatro telas pela âncora, sem nenhuma chamada de rede): `node scripts/empacotar-demo.mjs <pasta>` e publicar a pasta. Na entrada, qualquer e-mail e senha servem.
 - **GitHub Pages** (`.github/workflows/pages.yml`): publica `public/` depois dos testes. Sem servidor, as páginas detectam o 404 de `/api/*` e viram demonstração navegável.
+
+### Publicar como Worker, no mesmo molde do Dia Zero
+
+O site inteiro roda como um único Worker da Cloudflare: `worker/roteador.js` entrega os arquivos de `public/` (embutidos no próprio Worker por `scripts/gerar-ativos.mjs`) e encaminha `/api/*` para as mesmas funções de `functions/api/*`. É o caminho que funciona deste ambiente em nuvem, onde o envio de arquivos estáticos da Cloudflare falha porque um proxy troca a credencial.
+
+```bash
+npm install
+export CLOUDFLARE_API_TOKEN=...  CLOUDFLARE_ACCOUNT_ID=...
+npm run deploy:demo        # demonstração: API desligada (DEMO_MODE=1), faixa no topo, fora dos buscadores, sem banco nem segredo
+npm run deploy:completo    # lançamento: usa wrangler.completo.jsonc, com banco D1 e os segredos (veja abaixo)
+```
+
+- **Demonstração** (`wrangler.worker.jsonc`): nenhuma rota `/api/*` funciona (responde 404), e por isso as páginas viram uma demonstração navegável que não grava nada. Fica em `https://radar-licitacoes.<seu-subdomínio>.workers.dev`. Token necessário: modelo **Edit Cloudflare Workers** (política de conta com *Workers Scripts: Edit*).
+- **Lançamento** (`wrangler.completo.jsonc`): precisa de `wrangler d1 create radarlicitacoes` (troque o `database_id`), `wrangler d1 execute radarlicitacoes --remote --file=schema.sql`, os segredos `WEBHOOK_TOKEN`, `ADMIN_TOKEN` e `EMAIL_API_KEY` (`wrangler secret put`) e as variáveis `EMAIL_FROM`, `SITE_URL` e `CHECKOUT_URL`. O token da Cloudflare precisa também de *Account → D1 → Edit*.
+- **Aviso de CPU:** no plano gratuito cada requisição tem 10 ms de CPU. O login faz um hash PBKDF2 de 100 mil iterações, que pode estourar esse limite. Meça no painel (Observability) antes de divulgar; se estourar, o plano pago do Workers resolve. Não pude medir isso daqui.
+- **Testado:** `test/worker.test.js` (arquivos idênticos aos do disco, cabeçalhos, rotas, demonstração, tentativas de sair da pasta), `scripts/e2e-completo.cjs` (o caminho completo passando pelo Worker, mais o modo demonstração) e o Worker rodando no ambiente local da Cloudflare (`wrangler dev`). O deploy de verdade depende do token e do ambiente.
 
 ### Publicar com cadastro e assinatura de verdade (Cloudflare)
 

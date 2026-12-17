@@ -1,0 +1,24 @@
+{
+  // Lançamento: site + API com banco D1, assinatura, login e e-mail. Só use depois de preencher public/config.js,
+  // criar o banco e cadastrar os segredos (README, "Publicar com cadastro e assinatura de verdade").
+  //   npm run deploy:completo
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "radar-licitacoes",
+  "main": "worker/entrada.js",
+  "compatibility_date": "2026-12-01",
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "radarlicitacoes",
+      // Troque pelo id que o `wrangler d1 create radarlicitacoes` mostrar (o id não é segredo).
+      "database_id": "COLE_AQUI_O_ID_QUE_O_WRANGLER_MOSTRAR"
+    }
+  ],
+
+  "workers_dev": true,
+  "preview_urls": false
+
+  // Segredos (NÃO colocar aqui): WEBHOOK_TOKEN, ADMIN_TOKEN, EMAIL_API_KEY.
+  // Variáveis comuns (painel ou --var): EMAIL_FROM, SITE_URL, CHECKOUT_URL.
+}

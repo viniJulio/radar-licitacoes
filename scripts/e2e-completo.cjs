@@ -1,5 +1,5 @@
-// Caminho completo, sem simulação do servidor: o navegador (Chromium) fala com as funções reais do Cloudflare
-// (functions/api/*), rodando sobre um SQLite de verdade. Só duas coisas são de mentira: o provedor de pagamento
+// Caminho completo, sem simulação do servidor: o navegador (Chromium) fala com o Worker de verdade (worker/roteador.js, o mesmo
+// que vai ao Cloudflare: arquivos embutidos + functions/api/*), rodando sobre um SQLite de verdade. Só duas coisas são de mentira: o provedor de pagamento
 // (o "pagamento" é a chamada do webhook feita aqui) e o provedor de e-mail (o e-mail é capturado, não enviado).
 //   node scripts/e2e-completo.cjs
 const http = require('node:http');
@@ -12,16 +12,14 @@ const { chromium } = require('playwright');
 
 const raiz = path.join(__dirname, '..');
 const pub = path.join(raiz, 'public');
-const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 const imp = (rel) => import(pathToFileURL(path.join(raiz, rel)).href);
 let passou = 0;
 const ok = (n) => { passou++; console.log('PASS', n); };
 
 (async () => {
-  const [pedido, webhook, conta, admin, lead, evento] = await Promise.all([
-    imp('functions/api/pedido.js'), imp('functions/api/webhook-pagamento.js'), imp('functions/api/conta/[acao].js'),
-    imp('functions/api/admin/[acao].js'), imp('functions/api/lead.js'), imp('functions/api/event.js'),
-  ]);
+  const { criarWorker } = await imp('worker/roteador.js');
+  const { montarSite } = await imp('scripts/gerar-ativos.mjs');
+  const worker = criarWorker(montarSite(pub));
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(fs.readFileSync(path.join(raiz, 'schema.sql'), 'utf8'));
   const prep = (sql) => { const st = sqlite.prepare(sql); const com = (...a) => ({ run: async () => st.run(...a), first: async () => st.get(...a) ?? null, all: async () => ({ results: st.all(...a) }) }); return { bind: com, ...com() }; };
@@ -32,29 +30,15 @@ const ok = (n) => { passou++; console.log('PASS', n); };
     CHECKOUT_URL: 'https://pagamento.exemplo/pagar?ref={pedido}&email={email}' };
 
   const server = http.createServer(async (req, res) => {
-    const u = new URL(req.url, 'http://x');
-    if (u.pathname.startsWith('/api/')) {
-      const chunks = []; for await (const c of req) chunks.push(c);
-      const corpo = Buffer.concat(chunks);
-      const request = new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : corpo });
-      const partes = u.pathname.split('/').filter(Boolean); // api, x, y
-      let r;
-      const ctx = { request, env, params: { acao: partes[2] } };
-      if (partes[1] === 'pedido') r = await pedido.onRequestPost(ctx);
-      else if (partes[1] === 'webhook-pagamento') r = await webhook.onRequestPost(ctx);
-      else if (partes[1] === 'lead') r = await lead.onRequestPost(ctx);
-      else if (partes[1] === 'event') r = await evento.onRequestPost(ctx);
-      else if (partes[1] === 'conta') r = await conta.onRequest(ctx);
-      else if (partes[1] === 'admin') r = await admin.onRequest(ctx);
-      else r = new Response('nao', { status: 404 });
-      res.writeHead(r.status, Object.fromEntries(r.headers));
-      return res.end(Buffer.from(await r.arrayBuffer()));
-    }
-    const f = path.join(pub, u.pathname === '/' ? 'index.html' : u.pathname);
-    if (!f.startsWith(pub) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
-    const cab = Object.fromEntries(fs.readFileSync(path.join(pub, '_headers'), 'utf8').split('\n').slice(1).filter(Boolean).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
-    res.writeHead(200, { 'Content-Type': mime[path.extname(f)] || 'application/octet-stream', ...cab });
-    res.end(fs.readFileSync(f));
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const corpo = Buffer.concat(chunks);
+    const request = new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : corpo });
+    const r = await worker.fetch(request, env, { waitUntil() {} });
+    const cab = {}; r.headers.forEach((v, k) => { cab[k] = v; });
+    const cookies = r.headers.getSetCookie?.() ?? [];
+    if (cookies.length) cab['set-cookie'] = cookies;
+    res.writeHead(r.status, cab);
+    res.end(Buffer.from(await r.arrayBuffer()));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -179,6 +163,31 @@ const ok = (n) => { passou++; console.log('PASS', n); };
   assert.equal(await page.locator('#resumo-bloco').isVisible(), false);
   assert.equal(await status('/api/conta/resumo'), 402);
   ok('plano vencido: entra na conta, vê o aviso de renovação e a API de resumo responde 402');
+
+  // 11. o mesmo Worker em modo demonstração (é o que vai ao ar primeiro): API desligada, páginas viram demonstração navegável
+  env.DEMO_MODE = '1';
+  const antes = rows('contas').length + rows('pedidos').length + rows('leads').length;
+  const pgDemo = await ctx.newPage();
+  const errosDemo = [];
+  pgDemo.on('pageerror', (e) => errosDemo.push(e.message));
+  await pgDemo.goto(`${base}/`);
+  assert.match(await pgDemo.locator('.demofaixa').textContent(), /Versão de demonstração/);
+  await pgDemo.click('a.entrar');
+  await pgDemo.waitForURL('**/entrar.html');
+  await pgDemo.fill('#e-email', 'visita@exemplo.com'); await pgDemo.fill('#e-senha', 'qualquer');
+  await pgDemo.click('#form-entrar button[type=submit]');
+  await pgDemo.waitForURL('**/conta.html');
+  await pgDemo.waitForSelector('#c-resumo .bid');
+  assert.match(await pgDemo.locator('.demofaixa').textContent(), /demonstração/i);
+  await pgDemo.goto(`${base}/assinar.html`);
+  await pgDemo.fill('#a-nome', 'Maria da Silva'); await pgDemo.fill('#a-email', 'demo@x.com.br'); await pgDemo.fill('#a-whatsapp', '(41) 99999-1234'); await pgDemo.fill('#a-empresa', 'Loja'); await pgDemo.check('#a-aceite');
+  await pgDemo.click('#form-assinar button[type=submit]');
+  await pgDemo.waitForSelector('#apos:not([hidden])');
+  assert.match(await pgDemo.locator('#apos').innerText(), /demonstração/i);
+  assert.equal(rows('contas').length + rows('pedidos').length + rows('leads').length, antes, 'a demonstração não gravou nada no banco');
+  assert.deepEqual(errosDemo, []);
+  delete env.DEMO_MODE;
+  ok('modo demonstração do Worker: faixa, API desligada, entrar com qualquer senha, pedido simulado, nada gravado no banco');
 
   assert.deepEqual(erros, [], 'sem erros no console');
   await browser.close(); server.close(); globalThis.fetch = fetchOriginal;
