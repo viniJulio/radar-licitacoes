@@ -13,6 +13,41 @@ O que é **medido** está marcado como tal. O que é **estimativa minha** ou **h
 - A ideia ficou em 4º lugar (6,66) no meu ranking de oportunidades, atrás do NR-1 Fácil (7,37).
   Os pontos fracos que apontei no relatório: concorrência com plano grátis e cancelamento alto.
 
+## 1b. Atualização de 17/12/2026: todas as áreas, com plano grátis limitado
+
+**Decisão do dono do projeto**, que muda o desenho original: em vez de um nicho (TI), o site cobre **todas as áreas** de licitação em PR e SC.
+O grátis mostra tudo com limites; o plano completo tira os limites. Os números abaixo são medidos em 3 dias (15 a 17/12/2026, PR e SC,
+pregão eletrônico, dispensa e concorrência eletrônica, 522 compras com propostas abertas); o que não é medido está marcado como hipótese.
+
+| | |
+|---|---|
+| Compras novas com propostas abertas | ~174 por dia (todas as áreas) |
+| Áreas (15 mais "outros") | Obras 20%, Saúde 10%, TI e telecom 8%, Alimentos 7%, Veículos 6%, Eventos 4%, Água e ambiente 4%, Educação 4%, Manutenção 4%, Combustíveis 3%, Limpeza 2%, Serviços 2%, Mobiliário 2%, Uniformes 1%, Escritório 1% |
+| Sem nenhuma área ("Outros objetos") | 23% |
+| Compras com valor informado até R$ 80 mil | 27% (obras: só 5%; eventos: 50%) |
+| Com ao menos um item exclusivo ME/EPP | 26%; nas de até R$ 80 mil, 51% |
+
+**Limites do plano grátis (hipóteses, todos em `src/planos.js`):** até 5 licitações por área em cada resumo; sem valor estimado; sem lista de itens e sem
+a marca ME/EPP; sem escolher áreas, termos ou faixa de valor. **Plano completo:** sem corte, com tudo, nas áreas escolhidas; R$ 29/mês de partida (também hipótese).
+Para o resumo grátis isso dá no máximo 80 linhas (16 áreas × 5) por envio, de ~174 novas por dia.
+
+**O que esta mudança custa, sem enfeite:**
+
+1. **Diferenciação mais fraca.** A tese original era "nicho + região bem calibrados". Com todas as áreas, o produto compete no terreno dos serviços completos
+   (a Effecti tem plano grátis; o Alerta Licitação cobra R$ 44,90/mês; ambos vistos só em pesquisa, não testei). O que sobra de diferente é a marca de exclusividade
+   ME/EPP por item, o foco regional e o preço, e nenhum dos três está validado.
+2. **Mais ruído.** O filtro por palavras erra de 15% a 35% nas áreas que conferi à mão; as 4 áreas novas (educação, água e ambiente, manutenção, serviços gerais)
+   foram conferidas só por leitura rápida. Com 16 áreas, o ruído aparece mais.
+3. **O limite do grátis esconde dado público.** O valor e os itens estão no PNCP, de graça, dentro de cada edital. O plano vende conveniência, não informação exclusiva.
+   Isso pode parecer artificial. A página diz isso na pergunta frequente.
+4. **A validação fica menos nítida.** Antes: "um nicho paga?". Agora precisa separar "quem se inscreve no grátis" de "quem paga para tirar o limite". Mantém-se a regra de
+   parada (pagantes, não inscritos), mas o grátis pode juntar muitos inscritos sem ninguém converter.
+
+**Como testar com pouco gasto:** divulgar a mesma página em dois ou três segmentos (ex.: um grupo de fornecedores de alimentos, um de TI, um de obras), usar `?o=` por
+canal e olhar, por origem, quem marca "plano de fundador". Se uma área converter muito mais do que as outras, volta-se ao nicho com dado na mão.
+
+Nota: as seções 2 a 7 abaixo são do desenho original (TI em PR e SC) e seguem valendo como histórico e para as áreas citadas.
+
 ## 2. Números medidos
 
 Base: 3.400 compras com propostas abertas, amostra de uma a cada 8 páginas do universo de **27.015** compras abertas até 30/06/2027
@@ -57,7 +92,7 @@ Parte dos nichos tem ruído: ver "Precisão" no `README.md` (15% a 35% de falso 
 **Fluxo de um nicho regional** (medido, 3 dias): TI em PR e SC, pregão eletrônico + dispensa + concorrência eletrônica:
 911 compras publicadas, 440 ainda abertas, **13 de TI** (~4 por dia). Para um resumo diário, isso é pouco, mas suficiente para alguém que vive disso.
 
-## 3. Qual nicho
+## 3. Qual nicho (decisão original; ver 1b)
 
 Os dados separam duas famílias:
 

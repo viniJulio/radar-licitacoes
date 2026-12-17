@@ -4,7 +4,8 @@
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const UFS = new Set(['PR', 'SC']);
-const AREAS = new Set(['equipamentos', 'assistencia', 'software', 'redes', 'impressao', 'servicos_ti', 'outro']);
+// mesmas chaves de src/niches.js (um teste confere) mais "outros"
+const AREAS = new Set(['alimentos', 'limpeza', 'escritorio', 'ti', 'saude', 'combustivel', 'veiculos', 'obras', 'uniformes', 'mobiliario', 'eventos', 'educacao', 'ambiente', 'manutencao', 'servicos', 'outros']);
 const CANAIS = new Set(['email', 'whatsapp', 'telegram']);
 const MAX_BODY = 4096;
 
@@ -54,7 +55,11 @@ export async function onRequestPost({ request, env }) {
     const v = [...new Set(b.ufs.map((u) => String(u).toUpperCase()).filter((u) => UFS.has(u)))].sort();
     ufs = v.length ? v.join(',') : null;
   }
-  const area = AREAS.has(b.area) ? b.area : null;
+  let areas = null;
+  if (Array.isArray(b.areas)) {
+    const v = [...new Set(b.areas.map((a) => String(a)).filter((a) => AREAS.has(a)))].sort();
+    areas = v.join(','); // lista vazia = "todas" (sobrescreve uma escolha anterior); sem o campo = não mexe
+  }
   const termos = b.termos === undefined ? null : limpaTermos(b.termos);
   const canal = CANAIS.has(b.canal) ? b.canal : null;
   const fundador = typeof b.fundador === 'boolean' ? (b.fundador ? 1 : 0) : null;
@@ -62,17 +67,17 @@ export async function onRequestPost({ request, env }) {
 
   try {
     await env.DB.prepare(
-      `INSERT INTO leads (email, ufs, area, termos, canal, fundador, origem, consent_at, created_at, updated_at)
+      `INSERT INTO leads (email, ufs, areas, termos, canal, fundador, origem, consent_at, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, datetime('now'), datetime('now'), datetime('now'))
        ON CONFLICT(email) DO UPDATE SET
          ufs = COALESCE(excluded.ufs, leads.ufs),
-         area = COALESCE(excluded.area, leads.area),
+         areas = COALESCE(excluded.areas, leads.areas),
          termos = COALESCE(excluded.termos, leads.termos),
          canal = COALESCE(excluded.canal, leads.canal),
          fundador = COALESCE(excluded.fundador, leads.fundador),
          origem = CASE WHEN leads.origem = '' THEN excluded.origem ELSE leads.origem END,
          updated_at = datetime('now')`
-    ).bind(email, ufs, area, termos, canal, fundador, origem).run();
+    ).bind(email, ufs, areas, termos, canal, fundador, origem).run();
   } catch (e) {
     return json({ ok: false, error: 'db' }, 500);
   }

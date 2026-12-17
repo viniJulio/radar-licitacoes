@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS leads (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   email        TEXT NOT NULL UNIQUE,
   ufs          TEXT,               -- 'PR', 'SC' ou 'PR,SC'
-  area         TEXT,               -- o que vende (lista fechada)
+  areas        TEXT,               -- áreas de interesse, separadas por vírgula (chaves de src/niches.js); vazio = todas
   termos       TEXT,               -- palavras que quer acompanhar (texto livre, até 200)
   canal        TEXT,               -- email | whatsapp | telegram: só mede interesse, hoje o envio é por e-mail
   fundador     INTEGER,            -- 1 = marcou interesse no plano de fundador

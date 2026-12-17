@@ -5,6 +5,7 @@
   var CONFIG = {
     contactEmail: '',      // e-mail para pedidos de exclusão (exibido na página). LGPD pede um canal de contato.
     priceFounder: 'R$ 29', // preço do plano de fundador. Esvazie ('') para não mostrar preço.
+    freePorArea: '5',      // licitações por área no plano grátis (mesmo número de src/planos.js; o teste confere)
     about: ''              // 1 ou 2 frases sobre quem faz o serviço. Vazio: a pergunta "Quem faz isso?" some.
   };
 
@@ -57,8 +58,25 @@
 
   // ---- prévia real ----
   var dataEl = $('#exemplo-data');
-  var EX = { geradoEm: '', periodo: '', compras: [] };
+  var EX = { geradoEm: '', periodo: '', stats: {}, areas: [], compras: [] };
   try { EX = JSON.parse(dataEl.textContent); } catch (e) { /* sem prévia */ }
+  var ST = EX.stats || {};
+  var LIMITE_GRATIS = parseInt(CONFIG.freePorArea, 10) || 5;
+  var AREAS_NO_INICIO = 4; // com "todas as áreas", começa mostrando as maiores e deixa o resto atrás de um botão
+
+  // números da página vêm da própria medição que gerou a prévia
+  (function () {
+    var nomes = EX.areas.map(function (a) { return a.curto || a.nome; });
+    var map = {
+      periodo: EX.periodo || 'recentemente', porDia: ST.porDia, nAreas: ST.nAreas, total: ST.total, pctAte80: ST.pctAte80,
+      pctExcl: ST.pctExcl, pctExclAte80: ST.pctExclAte80, pctOutros: ST.pctOutros,
+      listaAreas: nomes.length ? nomes.join(', ') + '. Cada compra entra na área que as palavras do objeto indicam.' : ''
+    };
+    $all('[data-ex]').forEach(function (e) {
+      var v = map[e.getAttribute('data-ex')];
+      if (v !== undefined && v !== null && v !== '') e.textContent = v;
+    });
+  })();
 
   // O PNCP manda data e hora sem fuso: é horário de Brasília (UTC-3).
   function parseBRT(s) {
@@ -80,11 +98,9 @@
   }
   function brl(n) { return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  var filtros = { uf: '', me: false, ate80: false };
-  var list = $('#ex-list'), countEl = $('#ex-count'), moreBtn = $('#ex-more');
-  var PREVIA = 8, expandido = false;
+  var estado = { plano: 'gratis', area: '', uf: '', me: false, ate80: false, expandido: false };
+  var listEl = $('#ex-list'), countEl = $('#ex-count'), moreBtn = $('#ex-more'), lockInfo = $('#lock-info'), upCta = $('#up-cta'), chipsArea = $('#chips-area');
 
-  function li(cls, parent) { var e = document.createElement('li'); e.className = cls; parent.appendChild(e); return e; }
   function el(tag, cls, text, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -93,65 +109,128 @@
     return e;
   }
 
-  function render() {
-    var now = new Date();
-    var todas = EX.compras.slice();
-    var visiveis = todas.filter(function (b) {
-      if (filtros.uf && b.uf !== filtros.uf) return false;
-      if (filtros.me && !(b.exclusivos > 0)) return false;
-      if (filtros.ate80 && !(b.valor != null && b.valor <= 80000)) return false;
+  function filtrar() {
+    var completo = estado.plano === 'completo';
+    return EX.compras.filter(function (b) {
+      if (estado.uf && b.uf !== estado.uf) return false;
+      if (estado.area && b.area !== estado.area) return false;
+      if (completo && estado.me && !(b.exclusivos > 0)) return false;
+      if (completo && estado.ate80 && !(b.valor != null && b.valor <= 80000)) return false;
       return true;
     });
-    visiveis.sort(function (a, b) {
-      var fa = parseBRT(a.encerramento), fb = parseBRT(b.encerramento);
-      var oa = fa && fa <= now, ob = fb && fb <= now;
-      if (oa !== ob) return oa ? 1 : -1; // encerradas no fim
-      return (fa ? fa.getTime() : Infinity) - (fb ? fb.getTime() : Infinity);
-    });
-    list.textContent = '';
-    countEl.textContent = visiveis.length + (visiveis.length === 1 ? ' compra' : ' compras') + (visiveis.length === todas.length ? '' : ' de ' + todas.length);
-    moreBtn.hidden = true;
-    if (!visiveis.length) { el('li', 'empty', todas.length ? 'Nenhuma compra com esses filtros na prévia.' : 'A prévia não está disponível agora.', list); return; }
-    var mostrar = expandido ? visiveis : visiveis.slice(0, PREVIA);
-    if (mostrar.length < visiveis.length) { moreBtn.hidden = false; moreBtn.textContent = 'Mostrar as outras ' + (visiveis.length - mostrar.length) + ' compras'; }
-    mostrar.forEach(function (b) {
-      var fim = parseBRT(b.encerramento);
-      var pz = fim ? prazo(fim, now) : { txt: '', cls: 'later' };
-      var row = li('bid ' + pz.cls, list);
-      var when = el('div', 'when', null, row);
-      el('b', null, pz.txt, when);
-      if (fim) el('span', null, 'até ' + fmtDia(fim) + ' ' + fmtHora(fim), when);
-      var body = el('div', null, null, row);
-      el('h3', null, b.objeto, body);
-      el('p', 'meta', b.orgao + ' · ' + b.municipio + '/' + b.uf + ' · ' + b.modalidade, body);
-      var tags = el('p', 'tags', null, body);
+  }
+
+  function linha(b, now, completo, parent) {
+    var fim = parseBRT(b.encerramento);
+    var pz = fim ? prazo(fim, now) : { txt: '', cls: 'later' };
+    var row = el('li', 'bid ' + pz.cls, null, parent);
+    var when = el('div', 'when', null, row);
+    el('b', null, pz.txt, when);
+    if (fim) el('span', null, 'até ' + fmtDia(fim) + ' ' + fmtHora(fim), when);
+    var body = el('div', null, null, row);
+    el('h4', null, b.objeto, body);
+    el('p', 'meta', b.orgao + ' · ' + b.municipio + '/' + b.uf + ' · ' + b.modalidade, body);
+    var tags = el('p', 'tags', null, body);
+    if (completo) {
       el('span', 'val', b.valor != null ? brl(b.valor) : 'valor não informado', tags);
       if (b.itens > 0 && b.exclusivos === b.itens) el('span', 'badge', 'Exclusiva ME/EPP', tags);
       else if (b.exclusivos > 0) el('span', 'badge', b.exclusivos + ' de ' + b.itens + ' itens exclusivos ME/EPP', tags);
       if (b.amostra && b.amostra.length) el('p', 'items', 'Itens: ' + b.amostra.join(' | '), body);
-      if (/^https:\/\/pncp\.gov\.br\/app\/editais\//.test(b.link || '')) {
-        var a = el('a', 'edital', 'Abrir edital no PNCP ↗', body);
-        a.href = b.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      }
-    });
+    } else {
+      el('span', 'val lock', 'valor, itens e marca ME/EPP: plano completo', tags);
+    }
+    if (/^https:\/\/pncp\.gov\.br\/app\/editais\//.test(b.link || '')) {
+      var a = el('a', 'edital', 'Abrir edital no PNCP ↗', body);
+      a.href = b.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    }
   }
 
-  $all('[data-ex="periodo"]').forEach(function (e) { e.textContent = EX.periodo ? EX.periodo : 'recentemente'; });
-  $all('.chip').forEach(function (chip) {
+  function render() {
+    var now = new Date();
+    var completo = estado.plano === 'completo';
+    var visiveis = filtrar();
+    var filtrado = !!(estado.uf || (completo && (estado.me || estado.ate80)));
+    var porArea = {};
+    visiveis.forEach(function (b) { (porArea[b.area] = porArea[b.area] || []).push(b); });
+    var grupos = EX.areas.filter(function (a) { return porArea[a.chave] && porArea[a.chave].length; });
+    var escondidos = 0;
+    if (!estado.area && !estado.expandido && grupos.length > AREAS_NO_INICIO) { escondidos = grupos.length - AREAS_NO_INICIO; grupos = grupos.slice(0, AREAS_NO_INICIO); }
+
+    listEl.textContent = '';
+    moreBtn.hidden = true;
+    var linhas = 0;
+    if (!grupos.length) el('p', 'empty', EX.compras.length ? 'Nenhuma compra com esses filtros na prévia.' : 'A prévia não está disponível agora.', listEl);
+    grupos.forEach(function (g) {
+      var rows = porArea[g.chave].slice().sort(function (a, b) {
+        var fa = parseBRT(a.encerramento), fb = parseBRT(b.encerramento);
+        var oa = fa && fa <= now, ob = fb && fb <= now;
+        if (oa !== ob) return oa ? 1 : -1; // encerradas no fim
+        return (fa ? fa.getTime() : Infinity) - (fb ? fb.getTime() : Infinity);
+      });
+      var mostradas = completo ? rows : rows.slice(0, LIMITE_GRATIS);
+      var box = el('section', 'gbox', null, listEl);
+      var head = el('h3', 'ghead', g.curto || g.nome, box);
+      el('span', null, filtrado ? ' · ' + rows.length + ' na prévia' : ' · ' + g.total + ' no período', head);
+      var ol = el('ol', 'list', null, box);
+      mostradas.forEach(function (b) { linha(b, now, completo, ol); linhas++; });
+      var total = filtrado ? rows.length : g.total;
+      if (!completo && total > mostradas.length) el('p', 'gmore lock', '+' + (total - mostradas.length) + ' nesta área no plano completo', box);
+      else if (completo && !filtrado && total > mostradas.length) el('p', 'gmore', 'A prévia mostra ' + mostradas.length + ' de ' + total + ' desta área; o resumo completo traz todas.', box);
+    });
+    if (escondidos) { moreBtn.hidden = false; moreBtn.textContent = 'Mostrar as outras ' + escondidos + ' áreas'; }
+    countEl.textContent = linhas + (linhas === 1 ? ' compra' : ' compras') + ' na tela';
+    lockInfo.textContent = completo
+      ? 'Plano completo: as licitações das áreas que você escolher, sem corte, com valor, itens, marca ME/EPP e filtros.'
+      : 'Plano grátis: até ' + LIMITE_GRATIS + ' licitações por área, sem valor, sem itens e sem a marca ME/EPP. Os filtros de ME/EPP e de valor são do plano completo.';
+    lockInfo.classList.remove('flash');
+    upCta.hidden = completo;
+    $all('.chip[data-lock]').forEach(function (c) {
+      c.setAttribute('aria-disabled', completo ? 'false' : 'true');
+      c.classList.toggle('locked', !completo);
+      c.setAttribute('aria-pressed', completo && estado[c.getAttribute('data-f')] ? 'true' : 'false');
+    });
+    $all('.seg').forEach(function (s) { s.setAttribute('aria-pressed', s.getAttribute('data-plano') === estado.plano ? 'true' : 'false'); });
+    $all('.chip[data-area]').forEach(function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-area') === estado.area ? 'true' : 'false'); });
+  }
+
+  // chips de área: "todas" e uma por área, com o total do período
+  (function () {
+    function chip(area, texto) {
+      var c = el('button', 'chip', texto, chipsArea);
+      c.type = 'button'; c.setAttribute('data-area', area); c.setAttribute('aria-pressed', area === '' ? 'true' : 'false');
+      c.addEventListener('click', function () { estado.area = area; estado.expandido = false; beacon('filtro', 'area'); render(); });
+    }
+    chip('', 'Todas as áreas (' + (ST.total || EX.compras.length) + ')');
+    EX.areas.forEach(function (a) { chip(a.chave, (a.curto || a.nome) + ' (' + a.total + ')'); });
+  })();
+
+  $all('.seg').forEach(function (b) {
+    b.addEventListener('click', function () {
+      estado.plano = b.getAttribute('data-plano');
+      if (estado.plano === 'gratis') { estado.me = false; estado.ate80 = false; }
+      beacon('plano', estado.plano);
+      render();
+    });
+  });
+  $all('.chip[data-f]').forEach(function (chip) {
     chip.addEventListener('click', function () {
       var f = chip.getAttribute('data-f');
+      if (chip.hasAttribute('data-lock') && estado.plano !== 'completo') {
+        beacon('bloqueado', f);
+        lockInfo.classList.remove('flash'); void lockInfo.offsetWidth; lockInfo.classList.add('flash');
+        return;
+      }
       if (f === 'uf') {
-        filtros.uf = chip.getAttribute('data-v');
+        estado.uf = chip.getAttribute('data-v');
         $all('.chip[data-f="uf"]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
       } else {
-        filtros[f] = !filtros[f];
-        chip.setAttribute('aria-pressed', filtros[f] ? 'true' : 'false');
+        estado[f] = !estado[f];
       }
       beacon('filtro', f === 'uf' ? 'uf' : f);
       render();
     });
   });
-  moreBtn.addEventListener('click', function () { expandido = true; beacon('filtro', 'mais'); render(); });
+  moreBtn.addEventListener('click', function () { estado.expandido = true; beacon('filtro', 'mais'); render(); });
   render();
 
   // ---- cadastro em dois passos ----
@@ -183,6 +262,13 @@
     slot.appendChild(document.getElementById('tpl-detalhes').content.cloneNode(true));
     applyConfig(slot);
     var form = $('form', slot);
+    var areasBox = $('[data-areas]', slot);
+    EX.areas.forEach(function (a) {
+      var lab = el('label', 'check', null, areasBox);
+      var inp = el('input', null, null, lab); inp.type = 'checkbox'; inp.name = 'area'; inp.value = a.chave;
+      lab.appendChild(document.createTextNode(' '));
+      el('span', null, a.curto || a.nome, lab);
+    });
     var box = $('.detail', slot);
     if (demo) $('.ok-box', slot).textContent = MSG_DEMO;
     if (quisFundador) form.elements.fundador.checked = true;
@@ -196,7 +282,7 @@
       var fundador = form.elements.fundador.checked;
       bloqueia(form, true);
       post('/api/lead', {
-        email: email, consent: true, origem: origem(), ufs: ufs, area: form.elements.area.value,
+        email: email, consent: true, origem: origem(), ufs: ufs, areas: $all('input[name="area"]:checked', form).map(function (i) { return i.value; }),
         termos: form.elements.termos.value, canal: form.elements.canal.value, fundador: fundador
       }).then(function (r) {
         if (r.ok) { beacon('detalhe', fundador ? 'fundador' : ''); passoFim(slot, fundador ? 'Salvo. Marquei seu interesse no plano de fundador; não cobrei nada.' : 'Salvo, obrigado.'); }

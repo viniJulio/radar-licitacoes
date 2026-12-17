@@ -40,22 +40,22 @@ test('passo 1: grava e-mail normalizado, origem e consentimento', async () => {
 
 test('passo 2 completa o cadastro', async () => {
   await send(ok);
-  await send({ ...ok, ufs: ['SC', 'PR'], area: 'redes', termos: 'switch, cabeamento', canal: 'whatsapp', fundador: true });
+  await send({ ...ok, ufs: ['SC', 'PR'], areas: ['ti', 'obras', 'ti'], termos: 'switch, cabeamento', canal: 'whatsapp', fundador: true });
   assert.equal(rows().length, 1);
   const [l] = rows();
   assert.equal(l.ufs, 'PR,SC');
-  assert.equal(l.area, 'redes');
+  assert.equal(l.areas, 'obras,ti');
   assert.equal(l.termos, 'switch, cabeamento');
   assert.equal(l.canal, 'whatsapp');
   assert.equal(l.fundador, 1);
 });
 
 test('reenviar o passo 1 não apaga as preferências já salvas', async () => {
-  await send({ ...ok, ufs: ['PR'], area: 'software', termos: 'licença', canal: 'telegram', fundador: true });
+  await send({ ...ok, ufs: ['PR'], areas: ['saude'], termos: 'licença', canal: 'telegram', fundador: true });
   await send({ email: 'maria@loja.com.br', consent: true, origem: 'outro' });
   const [l] = rows();
   assert.equal(l.ufs, 'PR');
-  assert.equal(l.area, 'software');
+  assert.equal(l.areas, 'saude');
   assert.equal(l.canal, 'telegram');
   assert.equal(l.fundador, 1);
   assert.equal(l.origem, 'grupo-ti', 'a origem do primeiro contato é mantida');
@@ -92,10 +92,10 @@ test('campo isca: finge sucesso e não grava', async () => {
 });
 
 test('valores fora da lista viram "não informado"', async () => {
-  await send({ ...ok, ufs: ['SP', 'RJ'], area: 'hack', canal: 'pombo', fundador: 'sim', termos: undefined });
+  await send({ ...ok, ufs: ['SP', 'RJ'], areas: 'ti', canal: 'pombo', fundador: 'sim', termos: undefined });
   const [l] = rows();
   assert.equal(l.ufs, null);
-  assert.equal(l.area, null);
+  assert.equal(l.areas, null);
   assert.equal(l.canal, null);
   assert.equal(l.fundador, null);
 });
@@ -166,4 +166,27 @@ test('eventos: outro Origin e corpo grande são ignorados', async () => {
   assert.equal((await ev({ type: 'view' }, 'https://evil.example')).status, 204);
   assert.equal((await ev({ type: 'view', tag: 'x'.repeat(1000) })).status, 204);
   assert.equal(evs().length, 0);
+});
+
+test('áreas: só chaves conhecidas; lista vazia significa "todas" e sobrescreve; sem o campo não mexe', async () => {
+  await send({ ...ok, areas: ['obras', 'hack', 'saude', '<b>'] });
+  assert.equal(rows()[0].areas, 'obras,saude');
+  await send({ email: 'maria@loja.com.br', consent: true });
+  assert.equal(rows()[0].areas, 'obras,saude', 'passo 1 repetido não apaga');
+  await send({ ...ok, areas: [] });
+  assert.equal(rows()[0].areas, '', 'lista vazia = todas');
+});
+
+test('as áreas aceitas pelo backend são exatamente as do catálogo mais "outros"', async () => {
+  const { NICHOS } = await import('../src/niches.js');
+  for (const k of [...Object.keys(NICHOS), 'outros']) {
+    await send({ email: `${k}@x.com`, consent: true, areas: [k] });
+  }
+  const salvas = rows().filter((r) => r.email.endsWith('@x.com')).map((r) => r.areas).sort();
+  assert.deepEqual(salvas, [...Object.keys(NICHOS), 'outros'].sort(), 'alguma área do catálogo não passa no backend');
+});
+
+test('eventos novos: plano e bloqueado', async () => {
+  for (const b of [{ type: 'plano', tag: 'completo' }, { type: 'bloqueado', tag: 'me' }, { type: 'filtro', tag: 'area' }]) assert.equal((await ev(b)).status, 204);
+  assert.deepEqual(evs(), [{ type: 'plano', tag: 'completo' }, { type: 'bloqueado', tag: 'me' }, { type: 'filtro', tag: 'area' }]);
 });

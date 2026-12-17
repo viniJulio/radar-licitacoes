@@ -62,39 +62,91 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await ctx.close();
   }
 
-  // 2. prévia e filtros
+  // 2. prévia: todas as áreas, plano grátis com limites e plano completo sem eles
   {
-    const { ctx, page } = await novaPagina();
+    const { PLANOS } = await import('../src/planos.js');
+    const { ctx, page, log } = await novaPagina();
     await page.waitForSelector('#ex-list li');
-    assert.equal(await page.locator('#ex-list li.bid').count(), 8, 'começa com 8');
-    assert.match(await page.locator('#ex-more').textContent(), /outras 14/);
-    assert.match(await page.locator('#ex-count').textContent(), /22 compras/);
+    const dados = await page.evaluate(() => JSON.parse(document.getElementById('exemplo-data').textContent));
+    assert.ok(dados.areas.length >= 12, 'áreas na prévia: ' + dados.areas.length);
+    assert.equal(await page.locator('.chip[data-area]').count(), dados.areas.length + 1, 'um chip por área mais o "todas"');
+
+    // o limite que a página anuncia é o mesmo do código que monta o resumo
+    assert.equal(await page.evaluate(() => document.querySelector('[data-cfg="freePorArea"]').textContent), String(PLANOS.gratis.porArea));
+
+    // --- plano grátis ---
+    assert.equal(await page.locator('.seg[data-plano="gratis"]').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#lock-info').textContent(), new RegExp(`até ${PLANOS.gratis.porArea} licitações por área`));
+    assert.equal(await page.locator('#ex-list .gbox').count(), 4, 'começa com as 4 maiores áreas');
+    assert.match(await page.locator('#ex-more').textContent(), new RegExp(`outras ${dados.areas.length - 4} áreas`));
+    const maxLinhas = await page.locator('#ex-list .gbox').evaluateAll((g) => Math.max(...g.map((x) => x.querySelectorAll('li.bid').length)));
+    assert.ok(maxLinhas <= PLANOS.gratis.porArea, 'no máximo 5 por área no grátis: ' + maxLinhas);
+    const textoGratis = await page.locator('#ex-list').innerText();
+    assert.ok(!/R\$\s*\d/.test(textoGratis), 'nenhum valor em reais no grátis');
+    assert.equal(await page.locator('#ex-list .badge, #ex-list .items').count(), 0, 'sem marca ME/EPP nem itens no grátis');
+    assert.equal(await page.locator('#ex-list li.bid .val.lock').count(), await page.locator('#ex-list li.bid').count());
+    assert.match(textoGratis, /nesta área no plano completo/);
+    assert.equal(await page.locator('#up-cta').isVisible(), true);
+    assert.equal(await page.locator('.chip[data-f="me"]').getAttribute('aria-disabled'), 'true');
+    // filtro bloqueado: não muda a lista, avisa e conta o clique
+    const antes = await page.locator('#ex-list li.bid').count();
+    await page.click('.chip[data-f="me"]', { force: true }); // aria-disabled: o navegador de teste não clicaria sozinho
+    assert.equal(await page.locator('#ex-list li.bid').count(), antes);
+    assert.ok(await page.locator('#lock-info.flash').count() === 1, 'aviso de bloqueio piscou');
+    assert.ok(log.events.some((e) => e.type === 'bloqueado' && e.tag === 'me'));
+    // o JSON da prévia não é segredo, mas o texto na tela do grátis não pode mostrar o que o plano esconde
     await page.click('#ex-more');
-    assert.equal(await page.locator('#ex-list li.bid').count(), 22);
-    assert.equal(await page.locator('#ex-more').isVisible(), false);
+    assert.equal(await page.locator('#ex-list .gbox').count(), dados.areas.length);
+    assert.ok(!/R\$\s*\d/.test(await page.locator('#ex-list').innerText()));
+
+    // área e UF no grátis
+    await page.click('.chip[data-area]:not([data-area=""]) >> nth=0');
+    assert.equal(await page.locator('#ex-list .gbox').count(), 1);
+    assert.ok((await page.locator('#ex-list li.bid').count()) <= PLANOS.gratis.porArea);
+    await page.click('.chip[data-area=""]');
     await page.click('.chip[data-v="PR"]');
-    const pr = await page.locator('#ex-list li.bid').count();
-    await page.click('.chip[data-v="SC"]');
-    const sc = await page.locator('#ex-list li.bid').count();
-    assert.equal(pr + sc, 22);
-    assert.equal(await page.locator('.chip[data-v="SC"]').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('.chip[data-v="PR"]').getAttribute('aria-pressed'), 'false');
+    const metas = await page.locator('#ex-list .meta').allTextContents();
+    assert.ok(metas.length > 0 && metas.every((m) => m.includes('/PR')), 'filtro PR no grátis');
     await page.click('.chip[data-v=""]');
+
+    // --- plano completo ---
+    await page.click('.seg[data-plano="completo"]');
+    assert.equal(await page.locator('#up-cta').isVisible(), false);
+    assert.equal(await page.locator('.chip[data-f="me"]').getAttribute('aria-disabled'), 'false');
+    assert.ok(log.events.some((e) => e.type === 'plano' && e.tag === 'completo'));
+    await page.click('.chip[data-area]:not([data-area=""]) >> nth=0'); // a maior área
+    const todasDaArea = await page.locator('#ex-list li.bid').count();
+    const primeiraArea = dados.areas[0];
+    const naPrevia = dados.compras.filter((b) => b.area === primeiraArea.chave).length;
+    assert.equal(todasDaArea, naPrevia, 'completo mostra todas as da prévia, sem o corte do grátis');
+    assert.ok(todasDaArea > PLANOS.gratis.porArea, 'a maior área tem mais de 5 para o corte fazer diferença');
+    const textoCompleto = await page.locator('#ex-list').innerText();
+    assert.match(textoCompleto, /R\$\s*\d/, 'valor aparece no completo');
+    assert.equal(await page.locator('#ex-list .val.lock').count(), 0);
+    await page.click('.chip[data-area=""]');
+    await page.click('#ex-more');
+    assert.ok(await page.locator('#ex-list .badge').count() > 0, 'marca ME/EPP aparece no completo');
+    const total = await page.locator('#ex-list li.bid').count();
+    assert.equal(total, dados.compras.length);
+    // filtros do completo
     await page.click('.chip[data-f="me"]');
     const me = await page.locator('#ex-list li.bid').count();
-    assert.ok(me > 0 && me < 22, 'filtro ME/EPP reduz a lista: ' + me);
-    assert.match(await page.locator('#ex-count').textContent(), new RegExp(me + ' compras de 22'));
-    assert.ok(await page.locator('#ex-list .badge').count() >= me);
+    assert.ok(me > 0 && me < total, 'ME/EPP reduz: ' + me);
+    assert.equal(await page.locator('#ex-list li.bid').count(), await page.locator('#ex-list li.bid:has(.badge)').count(), 'todas as linhas têm a marca');
     await page.click('.chip[data-f="ate80"]');
-    const ate80 = await page.locator('#ex-list li.bid').count();
-    assert.ok(ate80 <= me);
+    const valores = await page.locator('#ex-list .val').allTextContents();
+    for (const v of valores) { const n = Number(v.replace(/[^\d,]/g, '').replace(',', '.')); assert.ok(n <= 80000, 'até 80 mil: ' + v); }
     await page.click('.chip[data-f="me"]'); await page.click('.chip[data-f="ate80"]');
-    assert.equal(await page.locator('#ex-list li.bid').count(), 22);
+    assert.equal(await page.locator('#ex-list li.bid').count(), total);
+    // voltar ao grátis zera os filtros bloqueados
+    await page.click('.chip[data-f="me"]');
+    await page.click('.seg[data-plano="gratis"]');
+    assert.equal(await page.locator('.chip[data-f="me"]').getAttribute('aria-pressed'), 'false');
     // links do edital só para o domínio do PNCP e com rel seguro
     const links = await page.locator('#ex-list a.edital').evaluateAll((as) => as.map((a) => [a.href, a.rel, a.target]));
-    assert.equal(links.length, 22);
+    assert.ok(links.length > 20);
     for (const [h, rel, t] of links) { assert.match(h, /^https:\/\/pncp\.gov\.br\/app\/editais\//); assert.match(rel, /noopener/); assert.equal(t, '_blank'); }
-    ok('prévia: 22 compras, filtros de UF, ME/EPP e até R$ 80 mil, links seguros');
+    ok(`prévia: ${dados.areas.length} áreas, grátis com limite de ${PLANOS.gratis.porArea} por área e sem valor/itens/ME-EPP, completo sem limite, filtros bloqueados no grátis`);
     await ctx.close();
   }
 
@@ -133,7 +185,7 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await ctx.close();
   }
 
-  // 3. prazo conta a partir de "agora" e compras vencidas ficam apagadas e no fim
+  // 3. prazo conta a partir de "agora" e compras vencidas ficam apagadas e no fim de cada área
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     const page = await ctx.newPage();
@@ -141,19 +193,23 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await page.route('**/api/**', (r) => r.fulfill({ status: 204 }));
     await page.goto(base + '/');
     await page.waitForSelector('#ex-list li');
+    await page.click('.seg[data-plano="completo"]');
     await page.click('#ex-more');
-    const classes = await page.locator('#ex-list li.bid').evaluateAll((l) => l.map((e) => e.className));
-    const over = classes.filter((c) => c.includes('over')).length;
-    assert.ok(over >= 5 && over < 22, 'algumas encerradas: ' + over);
-    const primeiraEncerrada = classes.findIndex((c) => c.includes('over'));
-    assert.ok(classes.slice(primeiraEncerrada).every((c) => c.includes('over')), 'encerradas todas no fim');
+    const grupos = await page.locator('#ex-list .gbox').evaluateAll((g) => g.map((x) => [...x.querySelectorAll('li.bid')].map((l) => l.className)));
+    const todas = grupos.flat();
+    const over = todas.filter((c) => c.includes('over')).length;
+    assert.ok(over >= 5 && over < todas.length, 'algumas encerradas: ' + over + ' de ' + todas.length);
+    for (const g of grupos) {
+      const i = g.findIndex((c) => c.includes('over'));
+      if (i >= 0) assert.ok(g.slice(i).every((c) => c.includes('over')), 'encerradas no fim da área');
+    }
     const primeiro = await page.locator('#ex-list li.bid .when b').first().textContent();
-    assert.match(primeiro, /hoje|amanhã|em \d+ dias|em \d+ h/);
+    assert.match(primeiro, /hoje|amanhã|em \d+ dias|em \d+ h|encerrada/);
     await page.clock.setFixedTime(new Date('2027-03-01T15:00:00Z'));
     await page.reload(); await page.waitForSelector('#ex-list li');
-    await page.click('#ex-more');
-    assert.equal(await page.locator('#ex-list li.bid.over').count(), 22);
-    ok('contagem de prazo relativa ao relógio; encerradas apagadas e no fim');
+    await page.click('.seg[data-plano="completo"]'); await page.click('#ex-more');
+    assert.equal(await page.locator('#ex-list li.bid.over').count(), await page.locator('#ex-list li.bid').count());
+    ok('contagem de prazo relativa ao relógio; encerradas apagadas e no fim de cada área');
     await ctx.close();
   }
 
@@ -186,14 +242,16 @@ const ok = (name) => { passed++; console.log('PASS', name); };
     await d.locator('button[type=submit]').click();
     assert.match(await d.locator('.err').textContent(), /estado/);
     await d.locator('input[name=uf][value=SC]').check();
-    await d.locator('select[name=area]').selectOption('redes');
+    assert.equal(await d.locator('input[name=area]').count(), (await page.evaluate(() => JSON.parse(document.getElementById('exemplo-data').textContent).areas.length)), 'uma caixa por área');
+    await d.locator('input[name=area][value=ti]').check();
+    await d.locator('input[name=area][value=obras]').check();
     await d.locator('input[name=termos]').fill('switch, cabeamento');
     await d.locator('select[name=canal]').selectOption('whatsapp');
     await d.locator('input[name=fundador]').check();
     await d.locator('button[type=submit]').click();
     await page.waitForSelector('[data-copy]');
     assert.equal(log.leads.length, 2);
-    assert.deepEqual(log.leads[1], { email: 'maria@loja.com.br', consent: true, origem: 'grupo-ti', ufs: ['SC'], area: 'redes', termos: 'switch, cabeamento', canal: 'whatsapp', fundador: true });
+    assert.deepEqual(log.leads[1], { email: 'maria@loja.com.br', consent: true, origem: 'grupo-ti', ufs: ['SC'], areas: ['obras', 'ti'], termos: 'switch, cabeamento', canal: 'whatsapp', fundador: true });
     assert.match(await page.locator('.detail [data-msg]').textContent(), /plano de fundador/);
     ok('passo 2: exige um estado, envia preferências, confirma interesse no plano sem cobrar');
     await ctx.close();

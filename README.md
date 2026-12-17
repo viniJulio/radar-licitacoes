@@ -1,9 +1,10 @@
 # Radar de Licitações
 
-Lê as compras públicas abertas no **PNCP** (Portal Nacional de Contratações Públicas), filtra por nicho,
-região e faixa de valor, e monta o resumo diário (e-mail, texto e Telegram) com o prazo de cada licitação.
+Lê as compras públicas abertas no **PNCP** (Portal Nacional de Contratações Públicas), separa por **área** (alimentos, obras,
+saúde, TI e outras), filtra por região e faixa de valor, e monta o resumo diário (e-mail, texto e Telegram) com o prazo de cada licitação,
+em duas versões: **grátis** (com limites) e **completo**.
 
-Estado: **motor pronto e testado contra dados reais, e página de captura pronta (TI · PR e SC); ainda não há entrega automática nem cobrança.**
+Estado: **motor pronto e testado contra dados reais, e página de captura pronta (todas as áreas · PR e SC); ainda não há entrega automática nem cobrança.**
 A estratégia, os números de mercado e o plano de validação estão em [`PLANO.md`](PLANO.md).
 
 ## O que já funciona
@@ -12,30 +13,36 @@ A estratégia, os números de mercado e o plano de validação estão em [`PLANO
 |---|---|---|
 | Cliente do PNCP | `src/pncp.js` | Compras abertas (`/contratacoes/proposta`), compras publicadas por dia e modalidade (`/contratacoes/publicacao`), itens de cada compra. Repete em 429/5xx, página máxima de 50. |
 | Filtro por palavras | `src/match.js` | Sem acento, palavra inteira com plural, `radical*` por prefixo, exclusões, UF, faixa de valor, modalidade. |
-| Nichos prontos | `src/niches.js` | 11 listas de termos, calibradas olhando amostras reais (ver "Precisão" abaixo). |
-| Resumo | `src/digest.js` | Texto, HTML de e-mail e Telegram (divide em mensagens de até 3.800 caracteres). Todo texto do PNCP é escapado. |
+| Áreas | `src/niches.js` | 15 áreas com listas de termos, mais "outros"; `classificar()` escolhe a área principal de cada compra. Calibradas olhando amostras reais (ver "Precisão"). |
+| Planos | `src/planos.js` | Limites do grátis (5 por área, sem valor, sem itens e sem marca ME/EPP) e do completo (sem limite, com tudo). Uma fonte só: o resumo, o script e o teste da página seguem estes números. |
+| Resumo | `src/digest.js` | Texto, HTML de e-mail e Telegram, planos ou por área (divide em mensagens de até 3.800 caracteres). Todo texto do PNCP é escapado. |
 | Exclusivo ME/EPP | `src/pncp.js` | Lê `tipoBeneficioNome` dos itens para marcar compras com item exclusivo para micro e pequena empresa. |
 | Gerador de amostra | `scripts/sample-digest.mjs` | Roda tudo contra o PNCP e grava `saida/`. |
-| Página de captura | `public/` | `index.html`, `style.css`, `app.js`. Prévia real e filtrável, cadastro em dois passos, sem terceiros nem cookies. |
+| Página de captura | `public/` | `index.html`, `style.css`, `app.js`. Prévia real de todas as áreas, com alternância grátis/completo, filtros, cadastro em dois passos, sem terceiros nem cookies. |
 | Cadastro e métricas | `functions/api/lead.js`, `event.js`, `schema.sql` | Cloudflare Pages Functions + D1. |
 | Pré-venda | `pre-venda.md` | Checklist, mensagens, e-mails, roteiro de conversa. |
 
-`exemplo/` tem um resumo real gerado em 15/12/2026 (nicho TI, PR e SC, últimos 3 dias): `resumo.html`, `resumo.txt`, `resumo.telegram.json`, `compras.json` e `resumo.png`.
+`exemplo/` tem o resumo real de 17/12/2026 (todas as áreas, PR e SC, 3 dias, 522 compras) nas duas versões: `resumo-gratis.html/.txt` (5 por área, sem valor, itens nem marca ME/EPP) e `resumo-completo.html/.txt` (aqui só com as áreas TI e Alimentos, como seria para um assinante que escolheu essas duas).
 
 ## Como rodar
 
 Node 20 ou mais novo, sem dependências.
 
 ```bash
-npm test                      # 59 testes, sem rede
+npm test                      # 76 testes, sem rede
 
 # resumo real (NODE_USE_ENV_PROXY só é preciso atrás de proxy)
+# todas as áreas, nos dois planos (grava resumo-gratis.* e resumo-completo.* em saida/)
+node scripts/sample-digest.mjs --niche todas --uf PR,SC --dias 3 --enrich
+node scripts/sample-digest.mjs --niche todas --uf PR,SC --areas obras,ti --enrich   # completo só com as áreas escolhidas
+
+# uma área só
 node scripts/sample-digest.mjs --niche ti --uf PR,SC --dias 3 --enrich --max 20
 node scripts/sample-digest.mjs --niche alimentos --uf MG --dias 1 --me --max-valor 80000
 node scripts/sample-digest.mjs --niche obras --incluir "creche,quadra" --excluir "projeto" --dias 2
 ```
 
-Opções: `--niche` (alimentos, limpeza, escritorio, ti, saude, combustivel, veiculos, obras, uniformes, mobiliario, eventos),
+Opções: `--niche` (`todas` ou uma área: alimentos, limpeza, escritorio, ti, saude, combustivel, veiculos, obras, uniformes, mobiliario, eventos, educacao, ambiente, manutencao, servicos), `--areas` (só com `todas`),
 `--incluir`/`--excluir` (termos extras), `--uf`, `--dias`, `--modalidades` (padrão 6,8,4), `--min`, `--max-valor`,
 `--enrich` (lê os itens), `--me` (só compras com item exclusivo ME/EPP), `--max`, `--out`.
 
@@ -53,7 +60,7 @@ scripts/gerar-exemplo-pagina.mjs   injeta compras reais na prévia
 scripts/e2e-pagina.cjs   teste da página num Chromium real, com o backend simulado
 ```
 
-**Testado:** `npm test` roda as duas funções contra um SQLite real com o `schema.sql` (gravação, atualização sem apagar preferências, consentimento, campo isca, origem, valores fora da lista, corpo grande, erro do banco). `node scripts/e2e-pagina.cjs` roda 10 verificações no navegador: sem requisição a terceiros, sem cookies, sem violação de CSP (conferi que a checagem pega inline de verdade), prévia e filtros, contagem de prazo e compras encerradas, os dois passos do cadastro, erro do servidor, celular de 390 px e tema escuro.
+**Testado:** `npm test` roda as duas funções contra um SQLite real com o `schema.sql` (gravação, atualização sem apagar preferências, consentimento, campo isca, origem, valores fora da lista, corpo grande, erro do banco). `node scripts/e2e-pagina.cjs` roda 13 verificações no navegador: sem requisição a terceiros, sem cookies, sem violação de CSP (conferi que a checagem pega inline de verdade), prévia (16 áreas, plano grátis com limite e sem valor/itens/ME-EPP, plano completo sem limite, filtros bloqueados no grátis), radar, contagem de prazo e compras encerradas, os dois passos do cadastro, erro do servidor, celular de 390 px e tema escuro.
 **Não testado:** a publicação no Cloudflare (sem conta nem acesso à documentação deles aqui) e o envio de e-mail, que não existe ainda. Os comandos abaixo são os que espero que funcionem; confira com a documentação atual.
 
 ### Versão de teste pública (GitHub Pages, sem backend)
@@ -94,12 +101,16 @@ E-mail, estados, ramo, termos, canal preferido, interesse no plano de fundador, 
 
 ## Precisão do filtro por palavras
 
-Conferi à mão amostras de 14 compras por nicho em 3.400 compras reais. A primeira versão dos termos dava falso positivo
-em "mão de obra", "monitoramento", "monitor de transporte escolar", "unidade móvel" e "bens móveis"; esses casos viraram
-exclusões e testes (`test/match.test.js`, bloco "calibragem"). Reconferi depois do ajuste: em 14 linhas, TI e saúde tinham
-cerca de 2 de ruído e mobiliário e limpeza de 4 a 5 (julgamento meu, amostra pequena, sem medição formal). Ou seja,
-**o filtro por palavras do objeto sozinho erra de 15% a 35%** conforme o nicho. Acrescentei exclusões para os erros novos, mas
-isso não substitui calibrar com o cliente: a lista de termos de cada assinante é parte do produto.
+Conferi à mão amostras de 14 compras por área, em 3.400 compras reais, nas 11 áreas originais (alimentos, limpeza, escritório, TI,
+saúde, combustíveis, veículos, obras, uniformes, mobiliário e eventos). A primeira versão dos termos dava falso positivo em "mão de obra",
+"monitoramento", "monitor de transporte escolar", "unidade móvel" e "bens móveis"; esses casos viraram exclusões e testes. Reconferi depois do ajuste:
+em 14 linhas, TI e saúde tinham cerca de 2 de ruído e mobiliário e limpeza de 4 a 5 (julgamento meu, amostra pequena, sem medição formal). Ou seja,
+**o filtro por palavras do objeto sozinho erra de 15% a 35%** conforme a área.
+
+As 4 áreas acrescentadas depois (educação, água e ambiente, manutenção, serviços gerais) e a classificação da área principal conferi só por leitura
+de amostras de 12 linhas, sem a mesma rigidez. Nos 3 dias medidos em PR e SC (522 compras), **23% não casaram com nenhuma área** e ficam em "Outros objetos".
+Cada compra tem uma área principal (a primeira da lista de prioridade que casa); compras com palavras de duas áreas aparecem só em uma.
+Isso não substitui calibrar com o cliente: a lista de termos de cada assinante é parte do produto.
 Dois limites que sobram:
 
 1. Muitos objetos são genéricos ("Aquisição de mobiliário"). O que a compra realmente traz só aparece nos itens, por isso `--enrich`.

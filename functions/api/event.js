@@ -1,8 +1,8 @@
 // Cloudflare Pages Function: POST /api/event
 // Conta eventos do funil (sem cookie, sem IP, sem identificação).
 
-const TYPES = new Set(['view', 'filtro', 'cta', 'lead', 'detalhe', 'copiar']);
-const TAGS = new Set(['', 'uf', 'me', 'ate80', 'mais', 'hero', 'fim', 'grátis', 'fundador']);
+const TYPES = new Set(['view', 'filtro', 'cta', 'lead', 'detalhe', 'copiar', 'plano', 'bloqueado']);
+const TAGS = new Set(['', 'uf', 'me', 'ate80', 'mais', 'area', 'gratis', 'completo', 'hero', 'fim', 'grátis', 'fundador']);
 
 export async function onRequestPost({ request, env }) {
   const empty = () => new Response(null, { status: 204 });

@@ -1,6 +1,9 @@
 // Filtro por palavras, UF, valor e modalidade sobre o texto do objeto da compra.
 import { norm } from './text.js';
 
+// "mão de obra" é uma expressão própria: sem isto, o termo "obra" casaria dentro dela.
+const prep = (s) => norm(s).replace(/\bmao de obra\b/g, 'maodeobra');
+
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -10,7 +13,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  *  "material de limpeza" casa a expressão exata.
  */
 export function termRegex(term) {
-  const n = norm(term);
+  const n = prep(term);
   const star = n.endsWith('*');
   const core = escapeRe(n.replace(/\*$/, ''));
   const body = star ? `${core}[a-z0-9]*` : `${core}(?:s|es)?`;
@@ -41,7 +44,7 @@ export function compileFilter(f = {}) {
 
 /** Devolve { ok, hits } para uma compra normalizada. */
 export function matchBid(bid, cf) {
-  const text = norm(bid.objeto);
+  const text = prep(bid.objeto);
   if (cf.ufs.size && !cf.ufs.has(bid.uf)) return { ok: false, hits: [] };
   if (cf.modalidades && !cf.modalidades.has(Number(bid.modalidadeId))) return { ok: false, hits: [] };
   if (bid.valor == null) {
