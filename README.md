@@ -120,6 +120,8 @@ A área do assinante mostra o último resumo publicado, já filtrado pelas área
 
 ### Publicar como Worker, no mesmo molde do Dia Zero
 
+**No ar (demonstração):** https://radar-licitacoes.diazero.workers.dev. Publicado em 17/12/2026 com `npm run deploy:demo`: API desligada, faixa de demonstração, fora dos buscadores. Os 12 arquivos no ar conferem byte a byte com os de `public/`.
+
 O site inteiro roda como um único Worker da Cloudflare: `worker/roteador.js` entrega os arquivos de `public/` (embutidos no próprio Worker por `scripts/gerar-ativos.mjs`) e encaminha `/api/*` para as mesmas funções de `functions/api/*`. É o caminho que funciona deste ambiente em nuvem, onde o envio de arquivos estáticos da Cloudflare falha porque um proxy troca a credencial.
 
 ```bash
