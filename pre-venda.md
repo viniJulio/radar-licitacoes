@@ -4,14 +4,18 @@ Tudo entre [colchetes] é você quem preenche. Nenhum número aqui é promessa d
 
 ## 0. Antes de publicar a página
 
-1. **Preencha o `CONFIG` no topo de `public/app.js`.** O `contactEmail` é obrigatório na prática: a LGPD pede um canal para o titular pedir exclusão. `priceFounder` é o preço que a página mostra (R$ 29 é a hipótese do `PLANO.md`; esvazie para não mostrar preço). `freePorArea` é o limite do plano grátis (5 por área; o teste da página confere que bate com `src/planos.js`, então mude os dois juntos). `about` abre a pergunta "Quem faz isso?"; quem compra de desconhecido quer saber quem é.
+1. **Preencha o `public/config.js`.** O `contactEmail` é obrigatório na prática: a LGPD pede um canal para o titular pedir exclusão. `priceFounder` é o preço que a página mostra (R$ 29 é a hipótese do `PLANO.md`; esvazie para não mostrar preço). `freePorArea` é o limite do plano grátis (5 por área; o teste da página confere que bate com `src/planos.js`, então mude os dois juntos). `about` abre a pergunta "Quem faz isso?"; quem compra de desconhecido quer saber quem é.
 2. **A página faz promessas. Cumpra todas ou apague:**
    - "Antes do primeiro envio peço que você confirme o e-mail" → o cadastro não confirma nada sozinho. A coluna `confirmed_at` existe para isso; envie o e-mail de confirmação (modelo na seção 3) e só mande resumo a quem confirmou.
    - "Todo resumo vai ter um link para cancelar" → use uma ferramenta de e-mail que ponha o descadastro sozinha.
-   - "Eu reviso a lista com você nas primeiras semanas" e "a cobrança só começa depois que você receber o primeiro resumo ajustado" → são seu compromisso de atendimento.
-   - "Não cobra nada agora" → não cobre ninguém antes de ter entregue.
+   - "Cancelamento a qualquer momento" e "o período já pago continua valendo; reembolso analisado caso a caso" (condições na página de assinatura) → são sua política de atendimento. Se a sua for outra, mude o texto em `public/assinar.html`.
+   - "Cada pagamento confirmado libera 31 dias de acesso" → é o que o sistema faz (`DIAS_PLANO` em `src/conta/servico.js`).
+   - "A senha chega no e-mail depois da confirmação do pagamento" → só é verdade com o provedor de e-mail configurado (`EMAIL_API_KEY`, `EMAIL_FROM`). Teste com o seu próprio e-mail.
+   - "Eu falo com você pelo WhatsApp ou e-mail" (quando o pagamento ainda não está liberado) → responda os pedidos no mesmo dia; eles ficam na tabela `pedidos`.
    - **Os limites do grátis valem no e-mail que você mandar.** Na página o bloqueio é só visual; para ser verdade, gere o grátis com `--niche todas` (que já corta em 5 por área e tira valor, itens e a marca ME/EPP) e mande o completo só para quem pagou.
-3. **Não existe envio automático.** O que existe é o gerador (`scripts/sample-digest.mjs`) e o texto/HTML do resumo. Para os primeiros 30 inscritos, gere o resumo do dia e envie por uma ferramenta de e-mail com plano grátis (confira o limite atual na página dela). Não mande para todos copiando endereços no campo "Cco": é spam em potencial e não tem descadastro.
+2b. **Configure o pagamento e o e-mail antes de abrir a assinatura** (passo a passo no `README.md`, seção "Variáveis e segredos"). Teste o caminho inteiro com um pagamento real de valor baixo, de ponta a ponta: pedido, pagamento, e-mail com a senha, entrar, trocar a senha. O webhook no formato do Asaas **não foi conferido na documentação oficial**.
+2c. **As condições do plano** (página `assinar.html`) são um resumo em linguagem simples escrito por mim, não revisado por advogado. Revise com um contador e um advogado, principalmente cobrança recorrente, cancelamento e direito de arrependimento se vender para pessoa física.
+3. **Não existe envio automático do resumo por e-mail.** O assinante vê o resumo na área do assinante (você publica com `scripts/publicar-resumo.mjs`). Também existe o gerador de texto/HTML (`scripts/sample-digest.mjs`) para mandar por e-mail à mão. Para os primeiros 30 inscritos, gere o resumo do dia e envie por uma ferramenta de e-mail com plano grátis (confira o limite atual na página dela). Não mande para todos copiando endereços no campo "Cco": é spam em potencial e não tem descadastro.
 4. **Leia os termos de uso do PNCP.** Não li. Os dados são públicos, mas confirme as condições antes de cobrar por um produto feito em cima da consulta.
 5. **A prévia envelhece.** Regenere antes de divulgar e de tempos em tempos (comandos na seção 6). Troque a data dos números ("15 e 16/12/2026") em `public/index.html` quando refizer a medição.
 6. **Nunca escreva** "oficial", "do governo", "todas as licitações", "você não perde nenhuma", "garantimos que você ganha". Escreva "licitações abertas no PR e em SC", "pregão eletrônico, dispensa e concorrência eletrônica" e "o que está no PNCP".
@@ -97,6 +101,10 @@ node scripts/sample-digest.mjs --niche todas --uf PR,SC --dias 1 --enrich --area
 wrangler d1 execute radarlicitacoes --remote --command "select email, ufs, areas, termos, canal, fundador, origem, confirmed_at from leads order by id desc"
 wrangler d1 execute radarlicitacoes --remote --command "select type, tag, count(*) n from events group by type, tag"
 wrangler d1 execute radarlicitacoes --remote --command "select origem, count(*) n, sum(fundador) fundadores from leads group by origem order by n desc"
+# pedidos e assinantes
+wrangler d1 execute radarlicitacoes --remote --command "select criado_em, nome, email, whatsapp, empresa, status from pedidos order by criado_em desc"
+wrangler d1 execute radarlicitacoes --remote --command "select email, plano_ate, senha_trocada, email_senha_enviado_em from contas order by id desc"
+wrangler d1 execute radarlicitacoes --remote --command "select email from contas where email_senha_enviado_em is null"   # senha que não saiu: use /api/admin/reenviar
 ```
 
 ## 7. O que medir (e a regra de parada)
@@ -107,7 +115,11 @@ No banco: inscritos por `origem`, quantos marcaram `fundador`, canal preferido (
 
 ## 8. Checklist
 
-- [ ] `CONFIG` preenchido (e-mail de contato, preço, quem faz)
+- [ ] `public/config.js` preenchido (e-mail de contato, preço, quem faz)
+- [ ] Segredos e variáveis no Cloudflare (`WEBHOOK_TOKEN`, `ADMIN_TOKEN`, `EMAIL_API_KEY`, `EMAIL_FROM`, `SITE_URL`, `CHECKOUT_URL`)
+- [ ] Pagamento de teste de ponta a ponta: pedido, webhook, e-mail com a senha, login, troca de senha
+- [ ] Primeiro resumo publicado (`publicar-resumo.mjs`) e conferido na área do assinante
+- [ ] Condições do plano revisadas por contador e advogado
 - [ ] Termos de uso do PNCP lidos
 - [ ] Ferramenta de e-mail escolhida, com confirmação e descadastro
 - [ ] Prévia e datas dos números atualizadas

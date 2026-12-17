@@ -135,10 +135,13 @@ de calibrar com os clientes → parar e escolher outra ideia. Mantém-se R$ 0 de
 - **Dependência da API**: o PNCP pode mudar campos, limitar acesso ou cair. O código trata 429/5xx; mudança de formato quebraria o filtro.
 - **Qualidade do dado**: compras com encerramento antes da publicação, objetos genéricos, valores zerados. Tratados parcialmente.
 
+- **Conta, senha e pagamento (adicionado em 17/12/2026).** Quem assina informa nome, WhatsApp e empresa, e passa a ter senha: são dados pessoais e uma superfície de ataque que o plano grátis não tinha. O sistema foi construído com cuidado (hash de senha, sessão em cookie protegido, bloqueio por força bruta, 109 testes e um teste de ponta a ponta), mas **não passou por revisão de segurança independente**. Pede também: provedor de pagamento (taxa por cobrança; as taxas que li em pesquisa eram conflitantes), provedor de e-mail com boa entrega (a senha cai no spam?), suporte para "não recebi a senha" e CNPJ/nota fiscal. O Cloudflare limita o PBKDF2 a 100 mil iterações, abaixo do que hoje se recomenda.
+- **Pagamento adiantado muda a promessa.** A versão anterior da página dizia que a cobrança só começaria depois do primeiro resumo ajustado. Agora o assinante paga antes de ver o plano completo; por isso a página mostra a prévia nos dois planos e as condições de cancelamento antes do pagamento.
+
 ## 7. O que não foi verificado
 
 - Nenhuma demanda real: zero inscritos, zero conversas com fornecedores.
 - Preços e planos dos concorrentes vêm de páginas e buscas, sem teste dos produtos.
 - Estimativas de ruído: 14 linhas por nicho, julgamento meu.
-- Envio por Telegram/e-mail, hospedagem, agendamento diário e cobrança: não construídos nem testados.
+- Envio do resumo por Telegram ou e-mail e agendamento diário: não construídos. Assinatura, senha por e-mail, login e área do assinante: construídos e testados com pagamento e e-mail simulados; o provedor de pagamento e o de e-mail de verdade não foram testados.
 - Estimativas de escala usam uma amostra de 12,6% do universo.

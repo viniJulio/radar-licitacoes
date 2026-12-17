@@ -146,3 +146,15 @@ test('Telegram por área: cada mensagem cabe em 4096 e as áreas aparecem', () =
   assert.ok(msgs.join('\n').includes('Obras, engenharia'));
   assert.equal(toTelegramAreas({ nome: 'X', res: aplicarPlano([], 'gratis'), limites: PLANOS.gratis, now })[0].includes('Nenhuma'), true);
 });
+
+import { compactarCompra } from '../src/resumo.js';
+test('compactarCompra: formato enxuto da página e da área do assinante', () => {
+  const c = compactarCompra({ id: 'x', area: 'ti', objeto: 'AQUISIÇÃO DE NOTEBOOKS', orgao: 'MUNICIPIO DE TESTE', municipio: 'Curitiba', uf: 'PR', modalidade: 'Dispensa', valor: 10, encerramento: '2027-01-10T09:00:00', link: 'https://pncp.gov.br/app/editais/1/2026/1', itens: { total: 3, exclusivos: 2, amostra: ['a', 'b', 'c'] }, publicadoEm: 'x', cnpj: 'sobra' });
+  assert.deepEqual(Object.keys(c).sort(), ['amostra', 'area', 'encerramento', 'exclusivos', 'id', 'itens', 'link', 'modalidade', 'municipio', 'objeto', 'orgao', 'uf', 'valor']);
+  assert.equal(c.objeto, 'Aquisição de notebooks');
+  assert.equal(c.orgao, 'Municipio de Teste');
+  assert.equal(c.itens, 3);
+  assert.equal(c.exclusivos, 2);
+  assert.equal(c.amostra.length, 2);
+  assert.equal(compactarCompra({ ...c, itens: undefined, valor: undefined }).itens, 0);
+});

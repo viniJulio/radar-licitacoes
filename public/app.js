@@ -1,13 +1,8 @@
 (function () {
   'use strict';
 
-  // ---- CONFIG: edite aqui antes de publicar ----
-  var CONFIG = {
-    contactEmail: '',      // e-mail para pedidos de exclusão (exibido na página). LGPD pede um canal de contato.
-    priceFounder: 'R$ 29', // preço do plano de fundador. Esvazie ('') para não mostrar preço.
-    freePorArea: '5',      // licitações por área no plano grátis (mesmo número de src/planos.js; o teste confere)
-    about: ''              // 1 ou 2 frases sobre quem faz o serviço. Vazio: a pergunta "Quem faz isso?" some.
-  };
+  // Configuração em config.js (carregado antes deste arquivo).
+  var CONFIG = window.RADAR_CONFIG || { contactEmail: '', priceFounder: '', freePorArea: '5', about: '' };
 
   // ---- utilidades ----
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -22,7 +17,6 @@
   applyConfig(document);
 
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  var quisFundador = false; // clicou em "Quero entrar" no plano de fundador
 
   function origem() {
     var q = new URLSearchParams(location.search);
@@ -271,7 +265,6 @@
     });
     var box = $('.detail', slot);
     if (demo) $('.ok-box', slot).textContent = MSG_DEMO;
-    if (quisFundador) form.elements.fundador.checked = true;
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     $('[data-skip]', form).addEventListener('click', function () { passoFim(slot, 'Tudo certo.'); });
     form.addEventListener('submit', function (ev) {
@@ -321,7 +314,6 @@
   // chamadas para a lista: contam o clique
   $all('[data-cta]').forEach(function (a) {
     a.addEventListener('click', function () {
-      if (a.getAttribute('data-cta') === 'fundador') quisFundador = true;
       beacon('cta', a.getAttribute('data-cta'));
     });
   });

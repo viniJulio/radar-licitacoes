@@ -18,8 +18,8 @@ A estratégia, os números de mercado e o plano de validação estão em [`PLANO
 | Resumo | `src/digest.js` | Texto, HTML de e-mail e Telegram, planos ou por área (divide em mensagens de até 3.800 caracteres). Todo texto do PNCP é escapado. |
 | Exclusivo ME/EPP | `src/pncp.js` | Lê `tipoBeneficioNome` dos itens para marcar compras com item exclusivo para micro e pequena empresa. |
 | Gerador de amostra | `scripts/sample-digest.mjs` | Roda tudo contra o PNCP e grava `saida/`. |
-| Página de captura | `public/` | `index.html`, `style.css`, `app.js`. Prévia real de todas as áreas, com alternância grátis/completo, filtros, cadastro em dois passos, sem terceiros nem cookies. |
-| Cadastro e métricas | `functions/api/lead.js`, `event.js`, `schema.sql` | Cloudflare Pages Functions + D1. |
+| Site | `public/` | Página inicial (prévia real, planos, cadastro grátis), assinatura, entrada e área do assinante. Sem terceiros. |
+| Cadastro, assinatura e login | `functions/api/*`, `src/conta/`, `schema.sql` | Cloudflare Pages Functions + D1: lista gratuita, pedido, webhook de pagamento, senha gerada por e-mail, sessão, resumo do assinante. |
 | Pré-venda | `pre-venda.md` | Checklist, mensagens, e-mails, roteiro de conversa. |
 
 `exemplo/` tem o resumo real de 17/12/2026 (todas as áreas, PR e SC, 3 dias, 522 compras) nas duas versões: `resumo-gratis.html/.txt` (5 por área, sem valor, itens nem marca ME/EPP) e `resumo-completo.html/.txt` (aqui só com as áreas TI e Alimentos, como seria para um assinante que escolheu essas duas).
@@ -29,7 +29,7 @@ A estratégia, os números de mercado e o plano de validação estão em [`PLANO
 Node 20 ou mais novo, sem dependências.
 
 ```bash
-npm test                      # 76 testes, sem rede
+npm test                      # 109 testes, sem rede
 
 # resumo real (NODE_USE_ENV_PROXY só é preciso atrás de proxy)
 # todas as áreas, nos dois planos (grava resumo-gratis.* e resumo-completo.* em saida/)
@@ -46,49 +46,97 @@ Opções: `--niche` (`todas` ou uma área: alimentos, limpeza, escritorio, ti, s
 `--incluir`/`--excluir` (termos extras), `--uf`, `--dias`, `--modalidades` (padrão 6,8,4), `--min`, `--max-valor`,
 `--enrich` (lê os itens), `--me` (só compras com item exclusivo ME/EPP), `--max`, `--out`.
 
-## Página de captura
+## Site: página inicial, assinatura, entrada e área do assinante
 
 ```
-public/index.html        a página (sem estilo nem script embutidos: a CSP é estrita)
-public/style.css, app.js
-public/_headers          cabeçalhos de segurança e CSP
-functions/api/lead.js    POST /api/lead   cadastro em dois passos (e-mail+consentimento; depois preferências)
-functions/api/event.js   POST /api/event  contagem do funil, sem cookie e sem IP
-schema.sql               tabelas leads e events
-wrangler.toml            Cloudflare Pages + banco D1
-scripts/gerar-exemplo-pagina.mjs   injeta compras reais na prévia
-scripts/e2e-pagina.cjs   teste da página num Chromium real, com o backend simulado
+public/index.html        página inicial: prévia real, planos, cadastro gratuito (a página inicial e os cabeçalhos seguem a CSP estrita: sem estilo nem script embutidos)
+public/assinar.html      assinatura do plano completo: dados de contato obrigatórios, condições, caminho para o pagamento
+public/entrar.html       login (e-mail e senha) e "esqueci a senha"
+public/conta.html        área do assinante: plano, resumo completo, preferências, troca de senha, sair
+public/config.js         e-mail de contato, preço, limite do grátis: o único arquivo para editar antes de publicar
+public/style.css, app.js, comum.js, assinar.js, entrar.js, conta.js, _headers, demo-resumo.json
+functions/api/lead.js, event.js          cadastro gratuito e contagem do funil
+functions/api/pedido.js                  POST /api/pedido: grava o pedido e devolve o endereço de pagamento
+functions/api/webhook-pagamento.js       POST: o provedor de pagamento avisa que o pedido foi pago
+functions/api/conta/[acao].js            login, sair, me, senha, esqueci, preferencias, resumo
+functions/api/admin/[acao].js            só o dono: publicar o resumo, liberar um pedido à mão, reenviar a senha
+src/conta/                               senha, sessão, e-mail e regras da assinatura (usados pelas funções acima)
+scripts/publicar-resumo.mjs              publica o resumo do dia para os assinantes
+scripts/e2e-pagina.cjs, e2e-completo.cjs testes no navegador
+schema.sql, wrangler.toml
 ```
 
-**Testado:** `npm test` roda as duas funções contra um SQLite real com o `schema.sql` (gravação, atualização sem apagar preferências, consentimento, campo isca, origem, valores fora da lista, corpo grande, erro do banco). `node scripts/e2e-pagina.cjs` roda 13 verificações no navegador: sem requisição a terceiros, sem cookies, sem violação de CSP (conferi que a checagem pega inline de verdade), prévia (16 áreas, plano grátis com limite e sem valor/itens/ME-EPP, plano completo sem limite, filtros bloqueados no grátis), radar, contagem de prazo e compras encerradas, os dois passos do cadastro, erro do servidor, celular de 390 px e tema escuro.
-**Não testado:** a publicação no Cloudflare (sem conta nem acesso à documentação deles aqui) e o envio de e-mail, que não existe ainda. Os comandos abaixo são os que espero que funcionem; confira com a documentação atual.
+### O caminho do assinante
 
-### Versão de teste pública (GitHub Pages, sem backend)
+1. **Assinar** (`assinar.html`): nome completo, e-mail, WhatsApp com DDD, empresa ou nome profissional e o aceite das condições. Todos obrigatórios, validados na página e de novo no servidor. O pedido fica gravado (`pedidos`) antes do pagamento.
+2. **Pagar**: a página leva ao endereço do processador de pagamentos (variável `CHECKOUT_URL`). Cartão, Pix e documento nunca passam por este site. Sem `CHECKOUT_URL`, a página diz que o pagamento ainda não está liberado e que o pedido ficou registrado.
+3. **Pagamento confirmado**: o processador chama `/api/webhook-pagamento`. O sistema marca o pedido como pago, cria a conta, **gera uma senha aleatória de 12 caracteres** (~70 bits, sem letras ambíguas) e a **envia para o e-mail do pedido**. Se o e-mail não sair, o webhook responde erro (o provedor tenta de novo) e a repetição reenvia com senha nova.
+4. **Entrar** (`entrar.html`) com o e-mail e a senha recebida. Na área do assinante a página avisa que a senha ainda é a gerada e oferece trocá-la.
+5. **Renovação**: cada pagamento confirmado soma 31 dias a partir do fim do período. Com o plano vencido a pessoa ainda entra, mas não vê o resumo e recebe o aviso de renovar.
+6. **Esqueci a senha**: a resposta é a mesma exista a conta ou não. Se existir, uma senha nova vai para o e-mail da conta e só passa a valer quando a pessoa entrar com ela; até lá a antiga continua valendo, então quem não pediu não perde o acesso. No máximo um e-mail a cada 10 minutos por conta.
 
-O repositório traz `.github/workflows/pages.yml`: a cada push na `main`, roda os testes e publica `public/` no GitHub Pages. É uma **demonstração**: o GitHub Pages só serve arquivos, então o cadastro não grava nada (a página detecta o 404 do `/api/lead` e avisa "versão de demonstração"; o resto do fluxo funciona). Serve para você e outras pessoas abrirem, mexerem na prévia e testarem o formulário no celular.
+### Segurança, do jeito que está construída
 
-1. Crie o repositório no GitHub e envie o código (`git push -u origin main`).
-2. No repositório: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Na aba **Actions**, espere o fluxo "Publicar demonstração" terminar. O endereço sai no fim: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+- **Senha**: nunca guardada, só o hash PBKDF2-SHA256 com sal. O Cloudflare Workers limita o PBKDF2 a 100.000 iterações, abaixo do que se recomenda hoje (centenas de milhares); o número fica gravado em cada hash, então dá para subir depois. A senha gerada é aleatória e longa, o que compensa em parte.
+- **Sessão**: cookie `radar_sessao` com `HttpOnly`, `Secure` e `SameSite=Strict`, 7 dias. No banco só fica o hash do token. Sair apaga a sessão no servidor; trocar a senha derruba as outras sessões.
+- **Força bruta**: 5 erros seguidos por e-mail travam o login por 15 minutos, com e-mail cadastrado ou não, e a mensagem de erro é igual para "e-mail errado" e "senha errada". Não há limite por IP; se virar problema, ative a limitação de taxa do Cloudflare (confirme na documentação o que o plano grátis permite).
+- **Origem**: toda requisição POST do navegador precisa vir do próprio site. O webhook exige o segredo `WEBHOOK_TOKEN` num cabeçalho; as rotas de administração exigem `ADMIN_TOKEN` (`Authorization: Bearer`). Ambos comparados em tempo constante.
+- **Acesso ao resumo completo** é decidido no servidor: sem sessão, 401; plano vencido, 402. O bloqueio da prévia da página inicial é só visual (os dados da prévia são públicos).
 
-Não testei esse fluxo no GitHub (sem acesso ao Actions daqui); testei o YAML e simulei a hospedagem em subpasta com 404 em `/api`. A página está com `noindex` (fora dos buscadores): apague a meta `robots` do `public/index.html` quando for divulgar.
+### Variáveis e segredos (no painel do Cloudflare, nunca no código)
 
-### Publicar com cadastro de verdade (Cloudflare)
+| Nome | Para quê |
+|---|---|
+| `WEBHOOK_TOKEN` | segredo combinado com o provedor de pagamento, enviado no cabeçalho `x-webhook-token` (ou `asaas-access-token`) |
+| `ADMIN_TOKEN` | segredo das rotas `/api/admin/*` e do `publicar-resumo.mjs` |
+| `EMAIL_API_KEY`, `EMAIL_FROM` | envio da senha por e-mail (API REST do Resend; só esta função muda se trocar de provedor) |
+| `SITE_URL` | endereço do site, usado no e-mail da senha (ex.: `https://radarlicitacoes.pages.dev`) |
+| `CHECKOUT_URL` | modelo do endereço de pagamento, com `{pedido}`, `{email}` e `{nome}`, que são trocados (e codificados) em cada pedido. Precisa começar com `https://` |
+
+Para ligar o provedor de pagamento: crie o link de pagamento no processador, ponha nele o campo que repassa a referência do pedido (no Asaas é o `externalReference`; confira a documentação atual), cadastre a URL do webhook (`https://SEU-SITE/api/webhook-pagamento`) com o `WEBHOOK_TOKEN` e use `{pedido}` no `CHECKOUT_URL` para a referência chegar ao pagamento. O webhook aceita o formato próprio (`{"evento":"pago","pedido":"..."}`) e um formato no estilo do Asaas, **que não pude conferir na documentação oficial**: teste com um pagamento real de valor baixo antes de divulgar.
+
+Sem processador de pagamento (cobrando por Pix à mão, por exemplo): `POST /api/admin/liberar` com `{"pedido":"<id>"}` faz o mesmo que o webhook e envia a senha. `POST /api/admin/reenviar` com `{"email":"..."}` gera uma senha nova.
+
+### Publicar o resumo do dia
+
+```bash
+node scripts/sample-digest.mjs --niche todas --uf PR,SC --dias 3 --enrich --out saida
+SITE_URL=https://SEU-SITE ADMIN_TOKEN=... node scripts/publicar-resumo.mjs saida/compras.json   # --simular só confere
+```
+
+A área do assinante mostra o último resumo publicado, já filtrado pelas áreas, estados e termos de cada pessoa. Por enquanto você roda isso à mão (ou agenda); não há agendamento automático nem envio do resumo por e-mail.
+
+### O que foi testado
+
+- `npm test` (109 testes, sem rede): as funções reais contra um SQLite real com o `schema.sql`. Cobre o pedido (cada campo obrigatório, pedido repetido, isca de robô, origem), o webhook (segredo, formatos, aviso repetido e simultâneo, e-mail que falha e reenvio, renovação), o login (cookie, bloqueio de 5 erros, e-mail que não existe, sessão vencida), troca de senha, "esqueci", preferências, resumo filtrado, plano vencido e as rotas de administração.
+- `node scripts/e2e-pagina.cjs` (20 verificações): as páginas num Chromium real com o servidor simulado: assinatura campo a campo, entrada, área do assinante, o modo sem servidor, a demonstração de página única, celular de 390 px, sem terceiros nem violação de CSP.
+- `node scripts/e2e-completo.cjs` (10 verificações): **o caminho inteiro com as funções reais**: assinar, "pagar" (a chamada do webhook), receber a senha no e-mail capturado, entrar, filtrar, trocar a senha, sair, travar por força bruta, plano vencido. Confere também que o cookie é `HttpOnly`/`Secure`/`SameSite=Strict` e que a API recusa depois de sair.
+- **Não testado**: o processador de pagamento de verdade, o envio de e-mail de verdade (as duas pontas são simuladas), a publicação no Cloudflare e o formato exato do webhook do Asaas.
+
+### Demonstrações públicas
+
+- **Artifact** (uma página só, quatro telas pela âncora, sem nenhuma chamada de rede): `node scripts/empacotar-demo.mjs <pasta>` e publicar a pasta. Na entrada, qualquer e-mail e senha servem.
+- **GitHub Pages** (`.github/workflows/pages.yml`): publica `public/` depois dos testes. Sem servidor, as páginas detectam o 404 de `/api/*` e viram demonstração navegável.
+
+### Publicar com cadastro e assinatura de verdade (Cloudflare)
 
 1. Conta gratuita no Cloudflare; `npm install -g wrangler` e `wrangler login`.
 2. `wrangler d1 create radarlicitacoes`, copie o `database_id` para o `wrangler.toml`.
 3. `wrangler d1 execute radarlicitacoes --remote --file=schema.sql`
-4. Preencha o `CONFIG` no topo de `public/app.js` (e-mail de contato, preço, quem faz) e atualize a prévia (`pre-venda.md`, seção 6).
-5. `wrangler pages deploy public --project-name radarlicitacoes`
-6. Se o cadastro não gravar, confira no painel se existe um binding D1 chamado `DB` apontando para o banco `radarlicitacoes`.
+4. Edite `public/config.js` (e-mail de contato, preço, quem faz) e atualize a prévia (`pre-venda.md`, seção 6).
+5. Cadastre os segredos: `wrangler pages secret put WEBHOOK_TOKEN --project-name radarlicitacoes` (idem `ADMIN_TOKEN`, `EMAIL_API_KEY`) e as variáveis comuns (`EMAIL_FROM`, `SITE_URL`, `CHECKOUT_URL`) no painel do projeto.
+6. `wrangler pages deploy public --project-name radarlicitacoes`
+7. Se algo não gravar, confira no painel se existe um binding D1 chamado `DB` apontando para o banco `radarlicitacoes`.
 
-### O que a página promete (e você precisa cumprir)
+Os comandos são os que espero que funcionem, sem ter acesso à documentação atual do Cloudflare daqui: confira com ela.
 
-Confirmação do e-mail antes do primeiro envio, link de cancelamento em todo resumo, revisão da lista do plano de fundador, e cobrança só depois do primeiro resumo ajustado. A lista completa está na seção 0 de `pre-venda.md`.
+### O que o site promete (e você precisa cumprir)
 
-### Dados que a página guarda
+Confirmação do e-mail antes do primeiro envio gratuito, link de cancelamento em todo resumo, cancelamento a qualquer momento, 31 dias de acesso por pagamento e a análise caso a caso dos pedidos de reembolso. A lista completa está na seção 0 de `pre-venda.md`. **Peça a um contador e a um advogado que revisem as condições do plano** (cobrança recorrente, cancelamento, direito de arrependimento para pessoa física) antes de cobrar.
 
-E-mail, estados, ramo, termos, canal preferido, interesse no plano de fundador, origem do link e data do consentimento. Sem IP e sem cookies. A hospedagem pode registrar acessos técnicos; a página diz isso. O cadastro não verifica se o e-mail é de quem digitou: por isso a confirmação precisa ser feita no envio.
+### Dados que o site guarda
+
+Cadastro gratuito: e-mail, estados, áreas, termos, canal preferido, interesse no plano completo, origem do link e data do consentimento. Assinante: nome, WhatsApp, empresa, e-mail, hash da senha, preferências, datas do plano e sessões. Sem IP. Cartão e documento ficam só com o processador de pagamentos. O cadastro gratuito não verifica se o e-mail é de quem digitou: por isso a confirmação precisa ser feita no envio.
 
 ## O que a API do PNCP faz e não faz (medido, não presumido)
 
@@ -120,7 +168,7 @@ Dois limites que sobram:
 
 1. Agendar a execução diária (GitHub Actions cron ou Cloudflare Cron) e gravar o que já foi enviado (evitar repetir compra).
 2. Envio: Telegram Bot API (grátis) e e-mail (Resend ou Brevo, ambos com plano grátis limitado; confirmar limites na hora de contratar).
-3. Ligar o cadastro (`leads`) ao filtro: termos e UFs do assinante viram `filtroDoNicho(..., { include, ufs })`.
+3. Enviar o resumo por e-mail (hoje o assinante só o vê na área do assinante) e agendar a publicação diária.
 4. Cobrança. Só depois de a validação do `PLANO.md` passar.
 
 Nada disso foi testado ainda. Cloudflare, Telegram e e-mail não foram acessados a partir deste ambiente.

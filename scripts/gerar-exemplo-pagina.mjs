@@ -5,10 +5,12 @@
 // Escreve entre <script id="exemplo-data"> ... </script> em public/index.html:
 //   - areas: cada área com o total do período inteiro (todas as compras do arquivo)
 //   - compras: até 12 por área (as publicadas mais recentemente, com prazo ainda longe), para a prévia
+//   - public/demo-resumo.json: os mesmos dados, para a demonstração da área do assinante
 //   - stats: os números que a página cita (ritmo por dia, % até R$ 80 mil, % com item exclusivo ME/EPP...)
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { truncate, sentenceCase, titleCase, parseBRT, fmtDateTimeBR } from '../src/text.js';
+import { parseBRT, fmtDateTimeBR } from '../src/text.js';
+import { compactarCompra } from '../src/resumo.js';
 import { classificar, NICHOS, OUTROS, ORDEM } from '../src/niches.js';
 
 const POR_AREA = 12;
@@ -59,21 +61,7 @@ for (const a of areas) {
   escolhidas.push(...[...boas, ...resto].slice(0, POR_AREA));
 }
 
-const compras = escolhidas.map((b) => ({
-  id: b.id,
-  area: b.area,
-  objeto: truncate(sentenceCase(b.objeto), 200),
-  orgao: titleCase(b.orgao),
-  municipio: b.municipio,
-  uf: b.uf,
-  modalidade: b.modalidade,
-  valor: b.valor ?? null,
-  encerramento: b.encerramento,
-  link: b.link,
-  itens: b.itens?.total ?? 0,
-  exclusivos: b.itens?.exclusivos ?? 0,
-  amostra: (b.itens?.amostra ?? []).slice(0, 2).map((d) => truncate(d, 70)),
-}));
+const compras = escolhidas.map(compactarCompra);
 
 const dados = { geradoEm: new Date().toISOString(), periodo, stats, areas, compras };
 // O caractere "menor que" vira escape unicode: nada que venha do PNCP consegue fechar a tag script.
@@ -87,4 +75,6 @@ const html = fs.readFileSync(arq, 'utf8');
 const re = /(<script type="application\/json" id="exemplo-data">)[\s\S]*?(<\/script>)/;
 if (!re.test(html)) { console.error('Bloco exemplo-data não encontrado em public/index.html'); process.exit(1); }
 fs.writeFileSync(arq, html.replace(re, (_, a, b) => a + json + b));
+// A demonstração da área do assinante (sem servidor) usa os mesmos dados.
+fs.writeFileSync(fileURLToPath(new URL('../public/demo-resumo.json', import.meta.url)), JSON.stringify({ geradoEm: dados.geradoEm, periodo, areas, compras }));
 console.log(`Prévia atualizada: ${compras.length} compras em ${areas.length} áreas (${periodo}); ${JSON.stringify(stats)}`);

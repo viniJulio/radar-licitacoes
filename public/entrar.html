@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Radar de Licitações</title>
+<meta name="claude:search" content="Entrada na área do assinante do Radar de Licitações, com e-mail e senha, e opção de receber uma senha nova por e-mail.">
+<meta name="description" content="Entrada na área do assinante do Radar de Licitações, com e-mail e senha, e opção de receber uma senha nova por e-mail.">
+<meta name="theme-color" content="#0d6b5f">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310201f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%232c5a53' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%232c5a53' stroke-width='2'/%3E%3Cpath d='M16 16 L25 9' stroke='%233fc2ac' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='20' r='2.2' fill='%23ff9d84'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#10201f"/><circle cx="16" cy="16" r="10" fill="none" stroke="#2c5a53" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="none" stroke="#2c5a53" stroke-width="2"/><path d="M16 16 L25 9" stroke="#3fc2ac" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="20" r="2.2" fill="#ff9d84"/></svg>
+      Radar de Licitações
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="index.html">Voltar ao início</a>
+      <a class="entrar" href="assinar.html">Assinar</a>
+    </nav>
+  </div>
+</header>
+
+<main data-pagina="entrar">
+  <section class="page">
+    <div class="wrap">
+      <div class="auth">
+        <div class="panel">
+          <p class="mono kicker">Área do assinante</p>
+          <h1>Entrar</h1>
+          <p class="sec-lede" id="entrar-lede">Use o e-mail do pedido e a senha que chegou por e-mail depois do pagamento.</p>
+
+          <form id="form-entrar" class="form" novalidate>
+            <label class="f" for="e-email">E-mail
+              <input id="e-email" name="email" type="email" inputmode="email" autocomplete="username" maxlength="254" required>
+            </label>
+            <label class="f" for="e-senha">Senha
+              <input id="e-senha" name="senha" type="password" autocomplete="current-password" maxlength="200" required>
+            </label>
+            <p class="err" role="alert" aria-live="assertive"></p>
+            <button class="btn primary block" type="submit">Entrar</button>
+          </form>
+
+          <form id="form-esqueci" class="form" novalidate hidden>
+            <label class="f" for="x-email">E-mail da assinatura
+              <input id="x-email" name="email" type="email" inputmode="email" autocomplete="username" maxlength="254" required>
+              <span class="hint">Se existir uma assinatura com este e-mail, enviamos uma senha nova. A senha antiga continua valendo até você entrar com a nova.</span>
+            </label>
+            <p class="err" role="alert" aria-live="assertive"></p>
+            <p class="saved" id="esqueci-ok" role="status" hidden></p>
+            <button class="btn primary block" type="submit">Enviar uma senha nova</button>
+          </form>
+
+          <div class="links">
+            <a href="#esqueci" id="alternar-esqueci">Esqueci a senha</a>
+            <a href="assinar.html">Quero assinar o plano completo</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links"><a href="index.html">Início</a><a href="assinar.html">Assinar</a><a href="entrar.html">Entrar</a><a href="index.html#privacidade">Privacidade</a></div>
+    <p>Serviço independente de acompanhamento de licitações. Sem vínculo com o governo, com o PNCP ou com os órgãos citados. Os dados vêm do PNCP e podem estar incompletos ou desatualizados. O resumo aponta oportunidades e não substitui o edital: confira sempre o prazo e as regras no PNCP.</p>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script src="entrar.js"></script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área do assinante · Radar de Licitações</title>
+<meta name="claude:search" content="Área do assinante do Radar de Licitações: situação do plano, resumo completo das licitações por área com valor, itens e marca ME/EPP, preferências e troca de senha.">
+<meta name="description" content="Área do assinante do Radar de Licitações: situação do plano, resumo completo das licitações por área com valor, itens e marca ME/EPP, preferências e troca de senha.">
+<meta name="theme-color" content="#0d6b5f">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310201f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%232c5a53' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%232c5a53' stroke-width='2'/%3E%3Cpath d='M16 16 L25 9' stroke='%233fc2ac' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='20' r='2.2' fill='%23ff9d84'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#10201f"/><circle cx="16" cy="16" r="10" fill="none" stroke="#2c5a53" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="none" stroke="#2c5a53" stroke-width="2"/><path d="M16 16 L25 9" stroke="#3fc2ac" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="20" r="2.2" fill="#ff9d84"/></svg>
+      Radar de Licitações
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="index.html">Início</a>
+    </nav>
+  </div>
+</header>
+
+<main data-pagina="conta">
+  <section class="page">
+    <div class="wrap">
+      <div class="account-top">
+        <div>
+          <p class="mono kicker">Área do assinante</p>
+          <h1 id="c-ola">Olá</h1>
+        </div>
+        <button class="btn" type="button" id="c-sair">Sair</button>
+      </div>
+
+      <p class="alert" id="c-alerta-senha" role="status" hidden>Você ainda está com a senha gerada pelo sistema. <a href="#seguranca">Troque por uma sua</a> em Segurança, mais abaixo.</p>
+      <p class="alert bad" id="c-alerta-plano" role="status" hidden>Seu plano venceu. Para continuar vendo o resumo completo, <a href="assinar.html">renove a assinatura</a>.</p>
+
+      <div class="account-grid">
+        <div class="stat" id="c-stat-plano"><span>Plano</span><b></b></div>
+        <div class="stat"><span>Válido até</span><b id="c-ate"></b></div>
+        <div class="stat"><span>Conta</span><b id="c-empresa"></b></div>
+      </div>
+
+      <div class="bloco" id="resumo-bloco">
+        <h2>Resumo mais recente</h2>
+        <p class="sec-lede" id="c-resumo-info">Carregando...</p>
+        <div class="filters" id="c-chips" role="group" aria-label="Áreas do resumo"></div>
+        <div id="c-resumo"></div>
+      </div>
+
+      <div class="bloco" id="preferencias">
+        <h2>Suas preferências</h2>
+        <p class="sec-lede">Escolha o que entra no seu resumo. Sem nenhuma área marcada, você recebe todas.</p>
+        <form id="form-prefs" class="prefs" novalidate>
+          <fieldset><legend>Estados</legend><div class="opts" id="c-ufs"></div></fieldset>
+          <fieldset><legend>Áreas</legend><div class="opts" id="c-areas"></div></fieldset>
+          <label class="f" for="c-termos">Palavras que você quer acompanhar
+            <input id="c-termos" name="termos" type="text" maxlength="200" placeholder="ex.: notebook, cimento, merenda, pneus" autocomplete="off">
+            <span class="hint">Compras com essas palavras no objeto entram no resumo mesmo fora das áreas marcadas. Separe por vírgula.</span>
+          </label>
+          <p class="err" role="alert" aria-live="assertive"></p>
+          <div class="btnrow"><button class="btn primary" type="submit">Salvar preferências</button><p class="saved" id="c-prefs-ok" role="status" hidden>Salvo.</p></div>
+        </form>
+      </div>
+
+      <div class="bloco" id="seguranca">
+        <h2>Segurança</h2>
+        <p class="sec-lede">Troque a senha gerada por uma sua: de 10 a 72 caracteres, com letra e número.</p>
+        <form id="form-senha" class="prefs" novalidate>
+          <label class="f" for="c-atual">Senha atual<input id="c-atual" name="atual" type="password" autocomplete="current-password" maxlength="200" required></label>
+          <label class="f" for="c-nova">Senha nova<input id="c-nova" name="nova" type="password" autocomplete="new-password" maxlength="72" required></label>
+          <label class="f" for="c-conf">Repita a senha nova<input id="c-conf" name="conf" type="password" autocomplete="new-password" maxlength="72" required></label>
+          <p class="err" role="alert" aria-live="assertive"></p>
+          <div class="btnrow"><button class="btn primary" type="submit">Trocar senha</button><p class="saved" id="c-senha-ok" role="status" hidden>Senha trocada.</p></div>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links"><a href="index.html">Início</a><a href="assinar.html">Assinar</a><a href="entrar.html">Entrar</a><a href="index.html#privacidade">Privacidade</a></div>
+    <p>Serviço independente de acompanhamento de licitações. Sem vínculo com o governo, com o PNCP ou com os órgãos citados. Os dados vêm do PNCP e podem estar incompletos ou desatualizados. O resumo aponta oportunidades e não substitui o edital: confira sempre o prazo e as regras no PNCP.</p>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script src="conta.js"></script>
+</body>
+</html>
