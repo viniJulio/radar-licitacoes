@@ -103,13 +103,6 @@ const cidades = CIDADES.map(([nome, uf, lon, lat, r, hot]) => {
   const ang = ((Math.atan2(p[0] - C[0], -(p[1] - C[1])) * 180) / Math.PI + 360) % 360;
   return { nome, uf, p, r, hot, ang };
 });
-// o rótulo vai num ponto livre de cada estado
-const ROTULOS = [['PR', -52.05, -24.2], ['SC', -51.55, -26.75]].map(([t, lon, lat]) => ({ t, p: proj(lon, lat) }));
-for (const r of ROTULOS) {
-  if (!dentro(r.p, todosPoli)) throw new Error(`rótulo ${r.t} fora do mapa`);
-  for (const c of cidades) if (Math.hypot(c.p[0] - r.p[0], c.p[1] - r.p[1]) < 16) throw new Error(`rótulo ${r.t} colado em ${c.nome}`);
-}
-
 // ---- markup ----
 const pct = (v, total) => `${(Math.round((v / total) * 10000) / 100).toString()}%`;
 const aro = [1, 2 / 3, 1 / 3].map((f) => `<circle cx="${n1(C[0])}" cy="${n1(C[1])}" r="${n1(R * f)}"/>`).join('');
@@ -120,7 +113,6 @@ const html = `<!-- radar:inicio (gerado por scripts/gerar-mapa-radar.mjs; não e
         <g class="uf"><path d="${dPR}"/><path d="${dSC}"/></g>
         <g class="grade" clip-path="url(#mapa-base)">${aro}<path d="M${n1(C[0])} ${n1(C[1] - R)}V${n1(C[1] + R)}M${n1(C[0] - R)} ${n1(C[1])}H${n1(C[0] + R)}"/></g>
         <g class="borda"><path d="${dPR}"/><path d="${dSC}"/></g>
-        <g class="rotulos">${ROTULOS.map((r) => `<text x="${n1(r.p[0])}" y="${n1(r.p[1])}" text-anchor="middle">${r.t}</text>`).join('')}</g>
       </svg>
       <div class="lit"><div class="beam"></div></div>
       <svg class="r-blips" viewBox="0 0 ${W} ${H}" focusable="false">

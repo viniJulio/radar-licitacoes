@@ -17,8 +17,16 @@
   ],
 
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
 
-  // Segredos (NÃO colocar aqui): WEBHOOK_TOKEN, ADMIN_TOKEN, EMAIL_API_KEY.
-  // Variáveis comuns (painel ou --var): EMAIL_FROM, SITE_URL, CHECKOUT_URL.
+  // Variáveis comuns (não são segredo). Vazio = recurso desligado: sem EMAIL_FROM a senha não sai por e-mail,
+  // sem CHECKOUT_URL a página de assinatura diz que o pagamento ainda não está liberado.
+  "vars": {
+    "SITE_URL": "https://radar-licitacoes.diazero.workers.dev",
+    "EMAIL_PROVIDER": "resend",          // "resend" ou "brevo"
+    "EMAIL_FROM": "",                    // ex.: "Radar de Licitações <radar@seu-dominio.com.br>"
+    "CHECKOUT_URL": ""                   // link de pagamento https://..., com {pedido}, {email} e {nome}
+  }
+
+  // Segredos (NÃO colocar aqui): WEBHOOK_TOKEN, ADMIN_TOKEN, EMAIL_API_KEY. Veja o README.
 }

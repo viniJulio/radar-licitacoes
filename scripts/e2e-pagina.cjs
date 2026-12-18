@@ -201,13 +201,13 @@ const ok = (name) => { passed++; console.log('PASS', name); };
         return !paths.some((p) => p.isPointInFill(pt));
       }).length;
       const box = r.getBoundingClientRect();
-      return { estados: paths.length, lit, fora, ratio: box.width / box.height, esperado: +r.dataset.largura / +r.dataset.altura, textos: [...r.querySelectorAll('.rotulos text')].map((t) => t.textContent) };
+      return { estados: paths.length, lit, fora, ratio: box.width / box.height, esperado: +r.dataset.largura / +r.dataset.altura, textos: [...r.querySelectorAll('text')].map((t) => t.textContent) };
     });
     assert.equal(info.estados, 2, 'dois contornos: PR e SC');
     assert.match(info.lit, /url\(.*mapa-luz.*\)/, 'o feixe é recortado no formato do mapa');
     assert.equal(info.fora, 0, 'toda cidade cai dentro de PR ou SC');
     assert.ok(Math.abs(info.ratio - info.esperado) < 0.01, `proporção do mapa: ${info.ratio} x ${info.esperado}`);
-    assert.deepEqual(info.textos, ['PR', 'SC']);
+    assert.deepEqual(info.textos, [], 'o mapa não tem siglas escritas');
     ok('radar: tem o formato de PR e SC, o feixe é recortado no mapa e toda cidade fica dentro dos estados');
     // a troca do radar não pode mexer no resto da página: seções na ordem certa, direto dentro do <main>, e os números no lugar
     const estrutura = await (async () => {

@@ -12,7 +12,7 @@
     "amostra": "node scripts/sample-digest.mjs",
     "ativos": "node scripts/gerar-ativos.mjs",
     "deploy:demo": "npm run ativos && wrangler deploy -c wrangler.worker.jsonc",
-    "deploy:completo": "npm run ativos && wrangler deploy -c wrangler.completo.jsonc",
+    "deploy:completo": "node scripts/conferir-lancamento.mjs && npm run ativos && wrangler deploy -c wrangler.completo.jsonc",
     "e2e": "node scripts/e2e-pagina.cjs && node scripts/e2e-completo.cjs"
   },
   "devDependencies": {

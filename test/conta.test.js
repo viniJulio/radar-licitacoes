@@ -523,3 +523,66 @@ test('POST de outra origem é recusado em todas as ações da conta; rota e mét
   assert.equal((await chamaConta('login', { corpo: '{ruim' })).status, 400);
   assert.equal((await chamaConta('login', { corpo: { email: 'a@b.com', senha: 'x'.repeat(5000) } })).status, 413);
 });
+
+// ---------------- provedores de e-mail e trava do lançamento ----------------
+import { enviarEmail, separarRemetente, API_BREVO, API_RESEND } from '../src/conta/email.js';
+import { conferir } from '../scripts/conferir-lancamento.mjs';
+
+const msg = { para: 'ana@x.com.br', assunto: 'Assunto', texto: 'texto', html: '<p>html</p>' };
+
+test('e-mail pelo Resend (padrão): endereço, cabeçalho e corpo', async () => {
+  const r = await enviarEmail(env, msg);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(emails[0].url, API_RESEND);
+  assert.equal(emails[0].headers.Authorization, 'Bearer k');
+  assert.deepEqual(emails[0].corpo, { from: 'Radar <radar@exemplo.com.br>', to: ['ana@x.com.br'], subject: 'Assunto', text: 'texto', html: '<p>html</p>' });
+});
+
+test('e-mail pelo Brevo: chave em api-key, remetente separado em nome e e-mail', async () => {
+  const r = await enviarEmail({ ...env, EMAIL_PROVIDER: 'Brevo' }, msg);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(emails[0].url, API_BREVO);
+  assert.equal(emails[0].headers['api-key'], 'k');
+  assert.ok(!('Authorization' in emails[0].headers));
+  assert.deepEqual(emails[0].corpo, { sender: { name: 'Radar', email: 'radar@exemplo.com.br' }, to: [{ email: 'ana@x.com.br' }], subject: 'Assunto', htmlContent: '<p>html</p>', textContent: 'texto' });
+  await enviarEmail({ ...env, EMAIL_PROVIDER: 'brevo', EMAIL_FROM: 'radar@exemplo.com.br' }, msg);
+  assert.deepEqual(emails[1].corpo.sender, { email: 'radar@exemplo.com.br' });
+});
+
+test('e-mail: remetente, provedor desconhecido, falha do provedor e rede', async () => {
+  assert.deepEqual(separarRemetente('"Radar de Licitações" <a@b.com>'), { nome: 'Radar de Licitações', email: 'a@b.com' });
+  assert.deepEqual(separarRemetente('a@b.com'), { nome: '', email: 'a@b.com' });
+  assert.equal((await enviarEmail({ ...env, EMAIL_PROVIDER: 'correio-da-esquina' }, msg)).motivo, 'provedor_desconhecido');
+  assert.equal(emails.length, 0, 'provedor desconhecido não envia nada');
+  falharEmail = true;
+  assert.deepEqual(await enviarEmail(env, msg), { ok: false, motivo: 'http_500' });
+  globalThis.fetch = async () => { throw new Error('rede'); };
+  assert.deepEqual(await enviarEmail(env, msg), { ok: false, motivo: 'rede' });
+  assert.equal((await enviarEmail({ ...env, EMAIL_API_KEY: '' }, msg)).motivo, 'nao_configurado');
+});
+
+test('trava do lançamento: sem e-mail de contato, preço ou banco, não deixa publicar', () => {
+  const config = (contato, preco = 'R$ 29', sobre = 'Feito por mim.') => `window.RADAR_CONFIG = { contactEmail: '${contato}', priceFounder: '${preco}', about: '${sobre}' };`;
+  const wr = (id) => `{ "name": "radar-licitacoes", "d1_databases": [{ "binding": "DB", "database_id": "${id}" }] }`;
+  const bom = '942f937b-b825-44df-8cbd-e8369274c3c4';
+  assert.deepEqual(conferir({ configJs: config('contato@exemplo.com.br'), wranglerJsonc: wr(bom) }), { bloqueios: [], avisos: [] });
+  assert.match(conferir({ configJs: config(''), wranglerJsonc: wr(bom) }).bloqueios[0], /contactEmail/);
+  assert.match(conferir({ configJs: config('lixo'), wranglerJsonc: wr(bom) }).bloqueios[0], /contactEmail/);
+  assert.match(conferir({ configJs: config('a@b.com', ''), wranglerJsonc: wr(bom) }).bloqueios[0], /priceFounder/);
+  assert.match(conferir({ configJs: config('a@b.com'), wranglerJsonc: wr('COLE_AQUI_O_ID_QUE_O_WRANGLER_MOSTRAR') }).bloqueios[0], /database_id/);
+  assert.match(conferir({ configJs: config('a@b.com'), wranglerJsonc: wr(bom).replace('radar-licitacoes', 'dia-zero') }).bloqueios[0], /nome do Worker/);
+  assert.match(conferir({ configJs: config('a@b.com'), wranglerJsonc: wr(bom).replace('"binding"', '"DEMO_MODE": "1", "binding"') }).bloqueios[0], /DEMO_MODE/);
+  const r = conferir({ configJs: config('a@b.com', 'R$ 29', ''), wranglerJsonc: wr(bom), indexHtml: '<meta name="robots" content="noindex, nofollow">' });
+  assert.equal(r.bloqueios.length, 0);
+  assert.equal(r.avisos.length, 2, 'avisa do noindex e do "quem faz isso" vazio');
+});
+
+test('enquanto o repositório tiver os valores de exemplo, a trava barra o lançamento (depois de preenchidos, este teste não exige nada)', async () => {
+  const fs2 = await import('node:fs');
+  const raiz = new URL('../', import.meta.url);
+  const configJs = fs2.readFileSync(new URL('public/config.js', raiz), 'utf8');
+  const wranglerJsonc = fs2.readFileSync(new URL('wrangler.completo.jsonc', raiz), 'utf8');
+  const { bloqueios } = conferir({ configJs, wranglerJsonc });
+  if (wranglerJsonc.includes('COLE_AQUI')) assert.ok(bloqueios.some((b) => /database_id/.test(b)));
+  if (/contactEmail:\s*''/.test(configJs)) assert.ok(bloqueios.some((b) => /contactEmail/.test(b)));
+});

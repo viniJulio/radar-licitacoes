@@ -96,7 +96,6 @@ input[type=email]:focus,input[type=text]:focus,input[type=password]:focus,input[
 .radar .uf path{fill:var(--radar-bg)}
 .radar .grade{fill:none;stroke:var(--radar-line);stroke-width:1.1;opacity:.85}
 .radar .borda path{fill:none;stroke:#2f8b7c;stroke-width:1.6;stroke-linejoin:round}
-.radar .rotulos text{fill:var(--radar-ink);font:600 12px/1 var(--mono);letter-spacing:.08em;opacity:.8}
 /* O feixe gira no sentido horário em volta do centro do mapa e deixa um rastro que esmaece atrás da linha, como num radar de verdade.
    Fica dentro de um recorte parado (.lit) com o formato do mapa: o feixe só aparece sobre os estados. */
 .lit{position:absolute;inset:0;clip-path:url(#mapa-luz)}

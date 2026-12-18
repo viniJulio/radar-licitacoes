@@ -29,7 +29,7 @@ A estratégia, os números de mercado e o plano de validação estão em [`PLANO
 Node 20 ou mais novo, sem dependências.
 
 ```bash
-npm test                      # 120 testes, sem rede
+npm test                      # 125 testes, sem rede
 
 # resumo real (NODE_USE_ENV_PROXY só é preciso atrás de proxy)
 # todas as áreas, nos dois planos (grava resumo-gratis.* e resumo-completo.* em saida/)
@@ -114,7 +114,7 @@ A área do assinante mostra o último resumo publicado, já filtrado pelas área
 
 ### O que foi testado
 
-- `npm test` (120 testes, sem rede): as funções reais contra um SQLite real com o `schema.sql`. Cobre o pedido (cada campo obrigatório, pedido repetido, isca de robô, origem), o webhook (segredo, formatos, aviso repetido e simultâneo, e-mail que falha e reenvio, renovação), o login (cookie, bloqueio de 5 erros, e-mail que não existe, sessão vencida), troca de senha, "esqueci", preferências, resumo filtrado, plano vencido e as rotas de administração.
+- `npm test` (125 testes, sem rede): as funções reais contra um SQLite real com o `schema.sql`. Cobre o pedido (cada campo obrigatório, pedido repetido, isca de robô, origem), o webhook (segredo, formatos, aviso repetido e simultâneo, e-mail que falha e reenvio, renovação), o login (cookie, bloqueio de 5 erros, e-mail que não existe, sessão vencida), troca de senha, "esqueci", preferências, resumo filtrado, plano vencido e as rotas de administração.
 - `node scripts/e2e-pagina.cjs` (20 verificações): as páginas num Chromium real com o servidor simulado: assinatura campo a campo, entrada, área do assinante, o modo sem servidor, a demonstração de página única, celular de 390 px, sem terceiros nem violação de CSP.
 - `node scripts/e2e-completo.cjs` (11 verificações): **o caminho inteiro com as funções reais**: assinar, "pagar" (a chamada do webhook), receber a senha no e-mail capturado, entrar, filtrar, trocar a senha, sair, travar por força bruta, plano vencido. Confere também que o cookie é `HttpOnly`/`Secure`/`SameSite=Strict` e que a API recusa depois de sair.
 - **Não testado**: o processador de pagamento de verdade, o envio de e-mail de verdade (as duas pontas são simuladas), a publicação no Cloudflare e o formato exato do webhook do Asaas.
@@ -142,17 +142,25 @@ npm run deploy:completo    # lançamento: usa wrangler.completo.jsonc, com banco
 - **Aviso de CPU:** no plano gratuito cada requisição tem 10 ms de CPU. O login faz um hash PBKDF2 de 100 mil iterações, que pode estourar esse limite. Meça no painel (Observability) antes de divulgar; se estourar, o plano pago do Workers resolve. Não pude medir isso daqui.
 - **Testado:** `test/worker.test.js` (arquivos idênticos aos do disco, cabeçalhos, rotas, demonstração, tentativas de sair da pasta), `scripts/e2e-completo.cjs` (o caminho completo passando pelo Worker, mais o modo demonstração) e o Worker rodando no ambiente local da Cloudflare (`wrangler dev`). O deploy de verdade depende do token e do ambiente.
 
-### Publicar com cadastro e assinatura de verdade (Cloudflare)
+### Lançamento completo: passo a passo
 
-1. Conta gratuita no Cloudflare; `npm install -g wrangler` e `wrangler login`.
-2. `wrangler d1 create radarlicitacoes`, copie o `database_id` para o `wrangler.toml`.
-3. `wrangler d1 execute radarlicitacoes --remote --file=schema.sql`
-4. Edite `public/config.js` (e-mail de contato, preço, quem faz) e atualize a prévia (`pre-venda.md`, seção 6).
-5. Cadastre os segredos: `wrangler pages secret put WEBHOOK_TOKEN --project-name radarlicitacoes` (idem `ADMIN_TOKEN`, `EMAIL_API_KEY`) e as variáveis comuns (`EMAIL_FROM`, `SITE_URL`, `CHECKOUT_URL`) no painel do projeto.
-6. `wrangler pages deploy public --project-name radarlicitacoes`
-7. Se algo não gravar, confira no painel se existe um binding D1 chamado `DB` apontando para o banco `radarlicitacoes`.
+`npm run deploy:completo` roda antes a trava `scripts/conferir-lancamento.mjs` e **não publica** enquanto faltar o e-mail público de contato (`public/config.js`), o preço ou o id do banco. Depois da trava, na ordem:
 
-Os comandos são os que espero que funcionem, sem ter acesso à documentação atual do Cloudflare daqui: confira com ela.
+1. **Token da Cloudflare** com a permissão `Account → D1 → Edit` além de `Workers Scripts → Edit` (https://dash.cloudflare.com/profile/api-tokens, editar o token). A permissão de banco é a única nova em relação à demonstração.
+2. **`public/config.js`**: `contactEmail` (e-mail público para pedidos de exclusão; é o que a página de privacidade mostra), `about` (quem faz o serviço) e `priceFounder`.
+3. **Banco**: `wrangler d1 create radarlicitacoes`, cole o `database_id` em `wrangler.completo.jsonc` e rode `wrangler d1 execute radarlicitacoes --remote --file=schema.sql`.
+4. **Segredos**: `openssl rand -hex 32 | wrangler secret put WEBHOOK_TOKEN -c wrangler.completo.jsonc` (idem `ADMIN_TOKEN`) e `wrangler secret put EMAIL_API_KEY -c wrangler.completo.jsonc` com a chave do provedor de e-mail. **Guarde o `ADMIN_TOKEN` só com você**: ele publica o resumo e libera pedidos.
+5. **Variáveis** em `wrangler.completo.jsonc` (seção `vars`): `EMAIL_PROVIDER`, `EMAIL_FROM` e `CHECKOUT_URL` (o `SITE_URL` já está preenchido).
+   - **Resend** (`EMAIL_PROVIDER: "resend"`): só envia para qualquer endereço depois que você verifica um domínio seu. Sem domínio, só envia para o dono da conta.
+   - **Brevo** (`"brevo"`): aceita verificar só o endereço do remetente, o que serve a quem não tem domínio. A entrega pode ir mais para o spam sem domínio verificado.
+   - Os dois formatos de API foram escritos de memória (a documentação não abre daqui). **Teste um envio real para o seu e-mail** antes de abrir a assinatura.
+6. **Pagamento**: com processador, use o `CHECKOUT_URL` e o webhook (seção "Variáveis e segredos"). Sem processador, cobre por Pix e libere cada pedido com `POST /api/admin/liberar` (a senha segue por e-mail).
+7. `npm run deploy:completo`.
+8. **Teste de ponta a ponta com você como cliente**: faça um pedido em `/assinar`, libere pelo admin, confira que a senha chegou, entre, troque a senha e saia.
+9. **Primeiro resumo**: `SITE_URL=... ADMIN_TOKEN=... node scripts/publicar-resumo.mjs saida/compras.json`.
+10. Apague a meta `robots` do `public/index.html` só quando for divulgar abertamente.
+
+Os comandos são os que espero que funcionem, sem acesso à documentação atual do Cloudflare daqui: confira com ela. No plano gratuito o login pode estourar os 10 ms de CPU por requisição (hash de senha): meça no painel antes de divulgar.
 
 ### O que o site promete (e você precisa cumprir)
 
