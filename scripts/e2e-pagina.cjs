@@ -162,7 +162,8 @@ const ok = (name) => { passed++; console.log('PASS', name); };
       const anguloDoFeixe = () => { const m = new DOMMatrixReadOnly(getComputedStyle(beam).transform); return ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360; };
       const em = (ms) => anims.forEach((a) => { a.currentTime = ms; });
       return [...document.querySelectorAll('.blip')].map((b) => {
-        const x = +b.getAttribute('cx') - 200, y = +b.getAttribute('cy') - 200;
+        const radar = document.querySelector('.radar');
+        const x = +b.getAttribute('cx') - +radar.dataset.cx, y = +b.getAttribute('cy') - +radar.dataset.cy;
         const angulo = ((Math.atan2(x, -y) * 180 / Math.PI) + 360) % 360;
         const atraso = b.getAnimations()[0].effect.getTiming().delay;
         const op = (ms) => { em(ms); return +getComputedStyle(b).opacity; };
@@ -170,7 +171,7 @@ const ok = (name) => { passed++; console.log('PASS', name); };
         return { angulo, atraso, T, feixe, antes: op(atraso - 150), logoApos: op(atraso + 50), meio: op(atraso + 0.4 * T), fim: op(atraso + 0.85 * T), proximaVolta: op(atraso + T + 50) };
       });
     });
-    assert.ok(r.length >= 8, 'pontos do radar: ' + r.length);
+    assert.ok(r.length >= 12, 'cidades no radar: ' + r.length);
     for (const b of r) {
       const esperado = (b.angulo + 360 * 50 / b.T) % 360;
       const dif = Math.abs(((b.feixe - esperado + 540) % 360) - 180);
@@ -181,8 +182,64 @@ const ok = (name) => { passed++; console.log('PASS', name); };
       assert.ok(b.fim < 0.02, 'apagado antes da próxima passagem: ' + b.fim);
       assert.ok(b.proximaVolta > 0.9, 'acende de novo na volta seguinte: ' + b.proximaVolta);
     }
-    ok('radar: ' + r.length + ' pontos só acendem quando o feixe passa e esmaecem até a próxima volta');
+    ok('radar em forma de mapa: ' + r.length + ' cidades só acendem quando o feixe passa e esmaecem até a próxima volta');
     await ctx.close();
+  }
+
+  // 2c. o radar tem o formato de PR e SC e é centralizado no celular
+  {
+    const { ctx, page } = await novaPagina();
+    await page.waitForSelector('.radar .borda path');
+    const info = await page.evaluate(() => {
+      const r = document.querySelector('.radar');
+      const paths = [...r.querySelectorAll('.borda path')];
+      const lit = getComputedStyle(r.querySelector('.lit')).clipPath;
+      // cada cidade precisa estar dentro de um dos estados (testa com o próprio navegador)
+      const svg = r.querySelector('.r-base');
+      const fora = [...r.querySelectorAll('.blip')].filter((b) => {
+        const pt = svg.createSVGPoint(); pt.x = +b.getAttribute('cx'); pt.y = +b.getAttribute('cy');
+        return !paths.some((p) => p.isPointInFill(pt));
+      }).length;
+      const box = r.getBoundingClientRect();
+      return { estados: paths.length, lit, fora, ratio: box.width / box.height, esperado: +r.dataset.largura / +r.dataset.altura, textos: [...r.querySelectorAll('.rotulos text')].map((t) => t.textContent) };
+    });
+    assert.equal(info.estados, 2, 'dois contornos: PR e SC');
+    assert.match(info.lit, /url\(.*mapa-luz.*\)/, 'o feixe é recortado no formato do mapa');
+    assert.equal(info.fora, 0, 'toda cidade cai dentro de PR ou SC');
+    assert.ok(Math.abs(info.ratio - info.esperado) < 0.01, `proporção do mapa: ${info.ratio} x ${info.esperado}`);
+    assert.deepEqual(info.textos, ['PR', 'SC']);
+    ok('radar: tem o formato de PR e SC, o feixe é recortado no mapa e toda cidade fica dentro dos estados');
+    // a troca do radar não pode mexer no resto da página: seções na ordem certa, direto dentro do <main>, e os números no lugar
+    const estrutura = await (async () => {
+      const c2 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+      const pg = await c2.newPage();
+      await pg.route('**/api/**', (r) => r.fulfill({ status: 204 }));
+      await pg.goto(base + '/'); await pg.waitForSelector('.radar .borda path');
+      const r = await pg.evaluate(() => ({
+        filhos: [...document.querySelector('main[data-pagina="inicio"]').children].map((e) => e.id),
+        fatos: document.querySelectorAll('#numeros .fact').length,
+        alturaHero: document.querySelector('.hero').getBoundingClientRect().height,
+        radarNoHero: !!document.querySelector('.hero .radar'),
+      }));
+      await c2.close(); return r;
+    })();
+    assert.deepEqual(estrutura.filhos, ['topo', 'numeros', 'exemplo', 'como', 'planos', 'duvidas', 'lista', 'privacidade']);
+    assert.equal(estrutura.fatos, 3);
+    assert.ok(estrutura.alturaHero < 1100, 'o herói não engole as outras seções: ' + estrutura.alturaHero);
+    assert.equal(estrutura.radarNoHero, true);
+    ok('página inicial: oito seções na ordem certa, três números no lugar e o radar dentro do herói');
+    await ctx.close();
+    for (const largura of [360, 390, 430]) {
+      const m = await browser.newContext({ viewport: { width: largura, height: 800 }, isMobile: true, hasTouch: true });
+      const pg = await m.newPage();
+      await pg.route('**/api/**', (r) => r.fulfill({ status: 204 }));
+      await pg.goto(base + '/'); await pg.waitForSelector('.radar .borda path');
+      const c = await pg.evaluate(() => { const b = document.querySelector('.radar').getBoundingClientRect(); return { esq: b.left, dir: window.innerWidth - b.right, w: b.width }; });
+      assert.ok(Math.abs(c.esq - c.dir) <= 1.5, `${largura}px: radar centralizado (esquerda ${c.esq.toFixed(1)}, direita ${c.dir.toFixed(1)})`);
+      assert.ok(c.w >= 240, `${largura}px: radar com tamanho útil (${c.w.toFixed(0)}px)`);
+      await m.close();
+    }
+    ok('celular (360, 390 e 430 px): o radar fica centralizado, com margens iguais dos dois lados');
   }
 
   // 3. prazo conta a partir de "agora" e compras vencidas ficam apagadas e no fim de cada área

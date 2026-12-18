@@ -66,6 +66,12 @@ scripts/e2e-pagina.cjs, e2e-completo.cjs testes no navegador
 schema.sql, wrangler.toml
 ```
 
+### O radar em forma de mapa
+
+O radar da página inicial tem o formato de Paraná e Santa Catarina: a tela escura é o mapa, os anéis e o feixe são recortados nele, e as 14 cidades (Curitiba, Londrina, Florianópolis, Joinville...) acendem quando o feixe passa por cima delas. O markup e os tempos são gerados por `scripts/gerar-mapa-radar.mjs` (não edite à mão o trecho entre `<!-- radar:inicio -->` e `<!-- radar:fim -->` nem o bloco `radar-mapa` do CSS). Para regerar: `npm pack @svg-maps/brazil@2.0.0`, descompacte e rode `node scripts/gerar-mapa-radar.mjs package/brazil.svg`. O script confere que cada cidade cai dentro do contorno; as da costa são puxadas poucas unidades para dentro e o script avisa.
+
+**Crédito obrigatório:** os contornos de PR e SC são adaptados do mapa do Brasil de [MapSVG](https://mapsvg.com/maps/brazil), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (via `@svg-maps/brazil`). O crédito está no rodapé da página inicial; não o remova. A posição das cidades é aproximada (projeção simples calibrada pela caixa geográfica dos dois estados), boa para ilustração, não para medir distância.
+
 ### O caminho do assinante
 
 1. **Assinar** (`assinar.html`): nome completo, e-mail, WhatsApp com DDD, empresa ou nome profissional e o aceite das condições. Todos obrigatórios, validados na página e de novo no servidor. O pedido fica gravado (`pedidos`) antes do pagamento.
